@@ -7,11 +7,15 @@ import io.ktor.server.request.receive
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import ru.nsu.photoflow.application.service.PipelineService
+import ru.nsu.photoflow.domain.model.Pipeline
 import ru.nsu.photoflow.presentation.dto.CreatePipelineRequest
+import ru.nsu.photoflow.presentation.dto.SavePipelineRequest
 import ru.nsu.photoflow.presentation.mapper.toPipelineName
 import ru.nsu.photoflow.presentation.mapper.toResponse
 
@@ -37,6 +41,31 @@ fun Route.pipelineRoutes(service: PipelineService) {
                     ?: throw BadRequestException("Pipeline id must be an integer")
 
             call.respond(service.getById(id).toResponse())
+        }
+
+        put("/{id}") {
+            val id =
+                call.parameters["id"]?.toIntOrNull()
+                    ?: throw BadRequestException("Pipeline id must be an integer")
+            val request = call.receive<SavePipelineRequest>()
+            val pipeline =
+                service.save(
+                    Pipeline(
+                        id = id,
+                        name = request.toPipelineName(),
+                    ),
+                )
+
+            call.respond(pipeline.toResponse())
+        }
+
+        delete("/{id}") {
+            val id =
+                call.parameters["id"]?.toIntOrNull()
+                    ?: throw BadRequestException("Pipeline id must be an integer")
+
+            service.delete(id)
+            call.respond(HttpStatusCode.NoContent)
         }
     }
 }
