@@ -1,4 +1,4 @@
-import { Box } from "@mantine/core";
+import { Box, Menu } from "@mantine/core";
 import { addEdge, Background, Controls, ReactFlow } from "@xyflow/react";
 import { useCallback, useState } from "react";
 
@@ -36,17 +36,25 @@ export const PipelineEditorPage = () => {
 
   return (
     <Box w="100%" h="100dvh">
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        fitView
-      >
-        <Controls />
-        <Background />
-      </ReactFlow>
+      <Menu clickOutsideCapture>
+        <Menu.ContextMenu>
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            fitView
+          >
+            <Controls />
+            <Background />
+          </ReactFlow>
+        </Menu.ContextMenu>
+
+        <Menu.Dropdown>
+          <Menu.Item>Add node</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
     </Box>
   );
 };
