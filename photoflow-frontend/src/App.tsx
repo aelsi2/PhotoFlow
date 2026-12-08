@@ -6,7 +6,6 @@ import { SidebarContent } from "./components/sidebar";
 export const App = () => (
   <AppShell
     navbar={{ width: { base: 200, md: 250, lg: 300 }, breakpoint: "sm" }}
-    padding="md"
   >
     <AppShell.Navbar>
       <SidebarContent />
