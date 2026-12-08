@@ -13,7 +13,7 @@ import {
 } from "@/_generated/api";
 import { zGetPipelineByIdResponse } from "@/_generated/api/zod.gen";
 
-const pipelinesRouteApi = getRouteApi("/pipelines/$pipelineId");
+const pipelinesRouteApi = getRouteApi("/pipelines/$pipelineId/");
 
 export const PipelineDetailsPage = () => {
   const queryClient = useQueryClient();
