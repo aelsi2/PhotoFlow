@@ -1,10 +1,49 @@
-import { Text } from "@mantine/core";
-import { getRouteApi } from "@tanstack/react-router";
+import { Box } from "@mantine/core";
+import { addEdge, ReactFlow } from "@xyflow/react";
+import { useCallback, useState } from "react";
 
-const editorRouteApi = getRouteApi("/pipelines/$pipelineId/editor");
+import type {
+  Node,
+  Edge,
+  OnNodesChange,
+  OnEdgesChange,
+  OnConnect,
+} from "@xyflow/react";
+import "@xyflow/react/style.css";
+
+const initialNodes = [
+  { id: "n1", position: { x: 0, y: 0 }, data: { label: "Node 1" } },
+  { id: "n2", position: { x: 0, y: 100 }, data: { label: "Node 2" } },
+];
+const initialEdges = [{ id: "n1-n2", source: "n1", target: "n2" }];
 
 export const PipelineEditorPage = () => {
-  const params = editorRouteApi.useParams();
+  const [nodes, setNodes] = useState<Node[]>(initialNodes);
+  const [edges, setEdges] = useState<Edge[]>(initialEdges);
 
-  return <Text>You're editing pipeline #{params.pipelineId}</Text>;
+  const onNodesChange: OnNodesChange = useCallback(
+    (changes) => setNodes((nodesSnapshot) => changes.applyTo(nodesSnapshot)),
+    [],
+  );
+  const onEdgesChange: OnEdgesChange = useCallback(
+    (changes) => setEdges((edgesSnapshot) => changes.applyTo(edgesSnapshot)),
+    [],
+  );
+  const onConnect: OnConnect = useCallback(
+    (params) => setEdges((edgesSnapshot) => addEdge(params, edgesSnapshot)),
+    [],
+  );
+
+  return (
+    <Box w="100%" h="100dvh">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        fitView
+      />
+    </Box>
+  );
 };
