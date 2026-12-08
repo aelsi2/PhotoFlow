@@ -4,9 +4,9 @@ import type { UseSuspenseQueryOptions } from "@tanstack/react-query";
 
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 
-import type { GetAllPipelinesError } from "../../types.gen";
+import type { GetAllPipelinesError } from "..\\..\\types.gen";
 
-import { getPipelines } from "../../requests/pipelines/getPipelines.gen";
+import { getPipelines } from "..\\..\\requests\\pipelines\\getPipelines.gen";
 
 type GetPipelinesHookData = Awaited<ReturnType<typeof getPipelines>>;
 

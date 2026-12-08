@@ -2,9 +2,9 @@
 
 import type { AxiosRequestParams, ApicraftAxiosResponse } from "@siberiacancode/apicraft";
 
-import type { GetPipelineByIdData, GetPipelineByIdResponse, GetPipelineByIdError } from "../../types.gen";
+import type { GetPipelineByIdData, GetPipelineByIdResponse, GetPipelineByIdError } from "..\\..\\types.gen";
 
-import { instance } from "../../instance.gen";
+import { instance } from "..\\..\\instance.gen";
 
 export type GetPipelineByIdRequestParams = AxiosRequestParams<GetPipelineByIdData>;
 
