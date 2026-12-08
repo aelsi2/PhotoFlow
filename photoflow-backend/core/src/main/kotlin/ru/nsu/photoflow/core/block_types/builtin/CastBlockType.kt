@@ -1,0 +1,65 @@
+package ru.nsu.photoflow.core.block_types.builtin
+
+import ru.nsu.photoflow.core.artifact_types.AnyFile
+import ru.nsu.photoflow.core.artifact_types.ArtifactPattern
+import ru.nsu.photoflow.core.artifact_types.BuiltinType
+import ru.nsu.photoflow.core.artifact_types.FileType
+import ru.nsu.photoflow.core.block_types.BlockInputState
+import ru.nsu.photoflow.core.block_types.BlockType
+import ru.nsu.photoflow.core.parameters.EnumType
+import ru.nsu.photoflow.core.parameters.EnumValue
+import ru.nsu.photoflow.core.parameters.ParamValue
+import ru.nsu.photoflow.core.parameters.ParamValueSet
+import ru.nsu.photoflow.core.signature.*
+
+class CastBlockType : BlockType {
+    override fun getSignature(
+        blockId: UInt,
+        params: ParamValueSet,
+        inputs: BlockInputState,
+    ): BlockSignature = BlockSignature(
+        name = "Cast",
+        isRoot = false,
+        inputs = InputPortSet(
+            InputPortDefinition(
+                key = "in",
+                label = "In",
+                constraint = InputConstraint(
+                    pattern = AnyFile,
+                ),
+                required = true
+            )
+        ),
+        outputs = OutputPortSet(
+            OutputPortDefinition(
+                key = "out",
+                label = "Out",
+                type = OutputType(
+                    pattern = getPattern(params["type"]),
+                    tags = inputs["in"]?.tags ?: setOf(),
+                    scope = inputs["in"]?.scope ?: ValueScope.GLOBAL
+                )
+            )
+        ),
+        params = ParamSchema(
+            ParamDefinition(
+                key = "type",
+                label = "Type",
+                type = CHOICE_ENUM,
+                defaultValue = ENUM_TO_TYPE.keys.first(),
+                bindable = true,
+            )
+        )
+    )
+
+    companion object {
+        private val ENUM_TO_TYPE: Map<EnumValue, BuiltinType> =
+            BuiltinType.entries.associateBy { EnumValue(it.suffixes.first()) }
+
+        private val CHOICE_ENUM = EnumType(ENUM_TO_TYPE.keys)
+
+        private fun getPattern(param: ParamValue?): ArtifactPattern {
+            return ENUM_TO_TYPE[param as EnumValue]?.let(FileType::Builtin) ?: AnyFile
+        }
+    }
+}
