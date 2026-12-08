@@ -1,5 +1,5 @@
 import { Box } from "@mantine/core";
-import { addEdge, ReactFlow } from "@xyflow/react";
+import { addEdge, Background, Controls, ReactFlow } from "@xyflow/react";
 import { useCallback, useState } from "react";
 
 import type {
@@ -43,7 +43,10 @@ export const PipelineEditorPage = () => {
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         fitView
-      />
+      >
+        <Controls />
+        <Background />
+      </ReactFlow>
     </Box>
   );
 };
