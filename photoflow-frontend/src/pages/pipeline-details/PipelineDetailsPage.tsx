@@ -4,7 +4,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useGetPipelineByIdSuspenseQuery } from "@/_generated/api";
 import { zGetPipelineByIdResponse } from "@/_generated/api/zod.gen";
 
-const pipelinesRouteApi = getRouteApi("/pipelines/$pipelineId");
+const pipelinesRouteApi = getRouteApi("/pipelines/$pipelineId/");
 
 export const PipelineDetailsPage = () => {
   const params = pipelinesRouteApi.useParams();
