@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
  * Usually denotes a transformation the file has undergone.
  */
 @Serializable
-data class TypeTag(val name: String)
+@JvmInline
+value class TypeTag(val name: String)
