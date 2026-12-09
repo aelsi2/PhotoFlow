@@ -20,7 +20,7 @@ data class ListType(val elementType: PrimitiveType) : ParamType {
         if (value !is ListValue) {
             return false
         }
-        for (element in value.items) {
+        for (element in value.value) {
             if (!elementType.match(element)) {
                 return false
             }
@@ -34,4 +34,4 @@ data class ListType(val elementType: PrimitiveType) : ParamType {
  */
 @Serializable
 @SerialName("list")
-data class ListValue(val items: List<PrimitiveValue>) : ParamValue
+data class ListValue(val value: List<PrimitiveValue>) : ParamValue
