@@ -7,9 +7,9 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import {
