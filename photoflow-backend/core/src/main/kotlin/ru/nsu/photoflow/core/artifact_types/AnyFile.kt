@@ -9,8 +9,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("anyFile")
 object AnyFile : ArtifactPattern {
-    override fun isSuper(type: ArtifactPattern): Boolean {
-        return type is FileType || type is AnyFile || type is UnionType && type.types.all { isSuper(it) }
+    override fun isSuper(type: ArtifactPattern): Boolean = when (type) {
+        is AnyFile -> true
+        is FileType -> true
+        is UnionType -> type.types.all { isSuper(it) }
+        else -> false
     }
 
     override fun or(other: ArtifactPattern): ArtifactPattern = when (other) {
