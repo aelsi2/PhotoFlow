@@ -19,7 +19,7 @@ class CollectBlockType : BlockType {
         blockId: UInt,
         params: ParamValueSet,
         inputs: BlockInputState,
-    ): BlockSignature = BlockSignature(
+    ) = BlockSignature(
         name = "Collect",
         isRoot = false,
         inputs = InputPortSet(

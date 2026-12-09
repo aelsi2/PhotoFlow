@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class BlockPosition(val x: Double, val y: Double) {
-    operator fun plus(other: BlockPosition): BlockPosition = BlockPosition(x + other.x, y + other.y)
+    operator fun plus(other: BlockPosition) = BlockPosition(x + other.x, y + other.y)
     operator fun minus(other: BlockPosition) = BlockPosition(x - other.x, y - other.y)
     operator fun unaryMinus() = BlockPosition(-x, -y)
     operator fun unaryPlus() = this

@@ -12,7 +12,7 @@ class SplitBlockType : BlockType {
         blockId: UInt,
         params: ParamValueSet,
         inputs: BlockInputState,
-    ): BlockSignature = BlockSignature(
+    ) = BlockSignature(
         name = "Split",
         isRoot = false,
         inputs = InputPortSet(

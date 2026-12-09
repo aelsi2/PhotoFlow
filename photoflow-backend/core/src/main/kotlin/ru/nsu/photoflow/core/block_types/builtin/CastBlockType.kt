@@ -17,7 +17,7 @@ class CastBlockType : BlockType {
         blockId: UInt,
         params: ParamValueSet,
         inputs: BlockInputState,
-    ): BlockSignature = BlockSignature(
+    ) = BlockSignature(
         name = "Cast",
         isRoot = false,
         inputs = InputPortSet(
