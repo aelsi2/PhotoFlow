@@ -19,7 +19,7 @@ class ExportBlockType : BlockType {
         blockId: UInt,
         params: ParamValueSet,
         inputs: BlockInputState,
-    ): BlockSignature = BlockSignature(
+    ) = BlockSignature(
         name = "Export",
         isRoot = true,
         inputs = InputPortSet(

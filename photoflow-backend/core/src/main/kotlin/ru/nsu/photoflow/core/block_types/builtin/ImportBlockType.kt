@@ -12,7 +12,7 @@ class ImportBlockType : BlockType {
         blockId: UInt,
         params: ParamValueSet,
         inputs: BlockInputState,
-    ): BlockSignature = BlockSignature(
+    ) = BlockSignature(
         name = "Import",
         isRoot = false,
         inputs = InputPortSet(),
