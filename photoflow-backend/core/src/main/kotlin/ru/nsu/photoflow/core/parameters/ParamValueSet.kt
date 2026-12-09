@@ -16,7 +16,7 @@ value class ParamValueSet(private val map: HashMap<String, ParamValue>) : Mutabl
     /**
      * Finds all parameters with [ParamBinding] values, and tries to
      * replace these values with the values from the [from] set
-     * using the keys stored in [ParamBinding.paramName].
+     * using the keys stored in [ParamBinding.targetKey].
      */
     fun resolveBindings(from: ParamValueSet): Boolean {
         val newMap = this.mapValues { (key, value) ->
