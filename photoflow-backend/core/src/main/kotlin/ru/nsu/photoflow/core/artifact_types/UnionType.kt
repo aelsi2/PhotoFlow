@@ -11,11 +11,9 @@ import kotlinx.serialization.Serializable
 data class UnionType(val types: Set<ArtifactType>) : ArtifactPattern {
     constructor(vararg types: ArtifactType) : this(types.toSet())
 
-    override fun isSuper(type: ArtifactPattern): Boolean {
-        if (types.any { it.isSuper(type) }) {
-            return true
-        }
-        return type is UnionType && type.types.all { otherType -> types.any { it.isSuper(otherType) } }
+    override fun isSuper(type: ArtifactPattern): Boolean = when (type) {
+        is UnionType -> type.types.all { otherType -> types.any { it.isSuper(otherType) } }
+        else -> types.any { it.isSuper(type) }
     }
 
     override fun or(other: ArtifactPattern): ArtifactPattern = when (other) {

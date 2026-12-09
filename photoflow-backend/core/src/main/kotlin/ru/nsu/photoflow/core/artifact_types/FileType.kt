@@ -14,8 +14,9 @@ sealed interface FileType : ArtifactType {
         name.uppercase().endsWith(".${it.uppercase()}")
     }
 
-    override fun isSuper(type: ArtifactPattern): Boolean {
-        return type is FileType && suffixes.containsAll(type.suffixes)
+    override fun isSuper(type: ArtifactPattern): Boolean = when (type) {
+        is FileType -> suffixes.containsAll(type.suffixes)
+        else -> false
     }
 
     /**
