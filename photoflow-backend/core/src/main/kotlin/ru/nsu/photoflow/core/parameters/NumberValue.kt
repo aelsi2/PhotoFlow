@@ -1,5 +1,6 @@
 package ru.nsu.photoflow.core.parameters
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -7,6 +8,7 @@ import kotlinx.serialization.Serializable
  * The step is not used for value validation. It is used in the editor only.
  */
 @Serializable
+@SerialName("number")
 data class NumberType(
     val minValue: Double? = null,
     val maxValue: Double? = null,
@@ -44,4 +46,5 @@ data class NumberType(
  * Number parameter value.
  */
 @Serializable
+@SerialName("number")
 data class NumberValue(val value: Double) : PrimitiveValue

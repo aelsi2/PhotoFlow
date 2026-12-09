@@ -1,5 +1,6 @@
 package ru.nsu.photoflow.core.parameters
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -7,6 +8,7 @@ import kotlinx.serialization.Serializable
  * [labels] is a map from [EnumValue.key] values to human-readable variant labels.
  */
 @Serializable
+@SerialName("enum")
 data class EnumType(val variants: Set<EnumValue>, val labels: Map<String, String>) : PrimitiveType {
     constructor(variants: Set<EnumValue>) : this(variants, variants.associate { Pair(it.key, it.key) })
 
@@ -29,4 +31,5 @@ data class EnumType(val variants: Set<EnumValue>, val labels: Map<String, String
  * Enumeration variant parameter value. [key] is used as a unique key for the variant.
  */
 @Serializable
+@SerialName("variant")
 data class EnumValue(val key: String) : PrimitiveValue
