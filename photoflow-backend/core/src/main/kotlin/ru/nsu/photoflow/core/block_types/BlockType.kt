@@ -30,5 +30,5 @@ typealias BlockInputState = Map<String, OutputType?>
  * Finds the most nested scope in the input state.
  */
 fun BlockInputState.mostNestedScope(): ValueScope? {
-    return values.filterNotNull().maxByOrNull { it.scope.depth }.let { it?.scope }
+    return values.filterNotNull().map { it.scope }.maxByOrNull { it.depth }
 }
