@@ -28,7 +28,7 @@ data class FilePathType(val filter: List<FileType>?) : PrimitiveType {
         if (value !is FilePathValue) {
             return false
         }
-        val types = filter ?: return false
+        val types = filter ?: return true
         return types.any { it.match(value.value) }
     }
 
