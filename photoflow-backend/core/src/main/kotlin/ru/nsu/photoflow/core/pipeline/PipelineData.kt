@@ -19,4 +19,10 @@ data class PipelineData(
     val params: ParamSchema,
     val blocks: BlockSet,
     val connections: Set<Connection>,
-)
+) {
+    init {
+        require(params.all { !it.bindable }) {
+            "Pipeline parameters cannot be bindable"
+        }
+    }
+}
