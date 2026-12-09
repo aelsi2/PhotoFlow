@@ -6,7 +6,13 @@ import kotlinx.serialization.Serializable
  * A set of parameter values.
  */
 @Serializable
-class ParamValueSet : HashMap<String, ParamValue>() {
+@JvmInline
+value class ParamValueSet(private val map: HashMap<String, ParamValue>) : MutableMap<String, ParamValue> by map {
+    constructor() : this(HashMap())
+    constructor(vararg pairs: Pair<String, ParamValue>) : this(HashMap()) {
+        map.putAll(pairs)
+    }
+
     /**
      * Finds all parameters with [ParamBinding] values, and tries to
      * replace these values with the values from the [from] set
