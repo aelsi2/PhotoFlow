@@ -19,11 +19,10 @@ value class ParamValueSet(private val map: HashMap<String, ParamValue>) : Mutabl
      * using the keys stored in [ParamBinding.targetKey].
      */
     fun resolveBindings(from: ParamValueSet): Boolean {
-        val newMap = this.mapValues { (key, value) ->
-            if (from.containsKey(key)) {
-                from[key] ?: value
-            } else {
-                value
+        val newMap = this.mapValues { (_, value) ->
+            when (value) {
+                is ParamBinding if from[value.targetKey] != null -> from[value.targetKey]!!
+                else -> value
             }
         }
         clear()
