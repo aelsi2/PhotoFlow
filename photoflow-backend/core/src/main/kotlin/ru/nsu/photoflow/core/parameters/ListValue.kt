@@ -1,11 +1,13 @@
 package ru.nsu.photoflow.core.parameters
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
  * List parameter type, with a fixed element type.
  */
 @Serializable
+@SerialName("list")
 data class ListType(val elementType: PrimitiveType) : ParamType {
     override fun isSuper(other: ParamType): Boolean {
         if (other !is ListType) {
@@ -31,4 +33,5 @@ data class ListType(val elementType: PrimitiveType) : ParamType {
  * List parameter value. Allows multiple elements of types that implement the [PrimitiveType] marker interface.
  */
 @Serializable
+@SerialName("list")
 data class ListValue(val items: List<PrimitiveValue>) : ParamValue

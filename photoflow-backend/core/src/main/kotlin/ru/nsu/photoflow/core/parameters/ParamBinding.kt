@@ -1,5 +1,6 @@
 package ru.nsu.photoflow.core.parameters
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,4 +10,5 @@ import kotlinx.serialization.Serializable
  * Replaced with actual values in [ParamValueSet.resolveBindings].
  */
 @Serializable
+@SerialName("binding")
 data class ParamBinding(val paramName: String) : ParamValue

@@ -1,11 +1,13 @@
 package ru.nsu.photoflow.core.parameters
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
  * String parameter type.
  */
 @Serializable
+@SerialName("string")
 data class StringType(val allowEmpty: Boolean) : PrimitiveType {
     override fun isSuper(other: ParamType): Boolean = other is StringType && (allowEmpty || !other.allowEmpty)
     override fun match(value: ParamValue): Boolean = value is StringValue && (allowEmpty || value.value.isNotEmpty())
@@ -27,4 +29,5 @@ data class StringType(val allowEmpty: Boolean) : PrimitiveType {
  * String parameter value.
  */
 @Serializable
+@SerialName("string")
 data class StringValue(val value: String) : PrimitiveValue

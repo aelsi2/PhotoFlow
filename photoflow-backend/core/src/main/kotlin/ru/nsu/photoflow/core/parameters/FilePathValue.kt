@@ -1,5 +1,6 @@
 package ru.nsu.photoflow.core.parameters
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import ru.nsu.photoflow.core.artifact_types.FileType
 
@@ -8,6 +9,7 @@ import ru.nsu.photoflow.core.artifact_types.FileType
  * Matches all files when the filter is null.
  */
 @Serializable
+@SerialName("filePath")
 data class FilePathType(val filter: List<FileType>?) : PrimitiveType {
     override fun isSuper(other: ParamType): Boolean {
         if (other is FilePathType) {
@@ -42,4 +44,5 @@ data class FilePathType(val filter: List<FileType>?) : PrimitiveType {
  * File path parameter value.
  */
 @Serializable
+@SerialName("filePath")
 data class FilePathValue(val value: String) : PrimitiveValue
