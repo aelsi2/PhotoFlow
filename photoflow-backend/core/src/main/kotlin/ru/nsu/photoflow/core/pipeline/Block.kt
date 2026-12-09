@@ -7,7 +7,7 @@ import ru.nsu.photoflow.core.block_types.BlockTypeId
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 
 /**
- * Block in a [Pipeline]. [id] must be unique across the pipeline.
+ * Block in a pipeline. [id] must be unique across the pipeline.
  */
 @Serializable
 data class Block(

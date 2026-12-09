@@ -34,4 +34,7 @@ data class ListType(val elementType: PrimitiveType) : ParamType {
  */
 @Serializable
 @SerialName("list")
-data class ListValue(val value: List<PrimitiveValue>) : ParamValue
+data class ListValue(val value: List<PrimitiveValue>) : ParamValue {
+    constructor(vararg values: PrimitiveValue) : this(values.toList())
+    constructor() : this(listOf())
+}
