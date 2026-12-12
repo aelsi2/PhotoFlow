@@ -4,9 +4,9 @@ import type { UseQueryOptions } from "@tanstack/react-query";
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
-import type { GetPipelineByIdError } from "..\\..\\types.gen";
+import type { GetPipelineByIdError } from "../../types.gen";
 
-import { getPipelineById } from "..\\..\\requests\\pipelines\\getPipelineById.gen";
+import { getPipelineById } from "../../requests/pipelines/getPipelineById.gen";
 
 type GetPipelineByIdHookData = Awaited<ReturnType<typeof getPipelineById>>;
 

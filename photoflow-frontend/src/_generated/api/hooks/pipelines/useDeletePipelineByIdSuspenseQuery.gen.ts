@@ -4,9 +4,9 @@ import type { UseSuspenseQueryOptions } from "@tanstack/react-query";
 
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 
-import type { DeletePipelineByIdError } from "..\\..\\types.gen";
+import type { DeletePipelineByIdError } from "../../types.gen";
 
-import { deletePipelineById } from "..\\..\\requests\\pipelines\\deletePipelineById.gen";
+import { deletePipelineById } from "../../requests/pipelines/deletePipelineById.gen";
 
 type DeletePipelineByIdHookData = Awaited<ReturnType<typeof deletePipelineById>>;
 

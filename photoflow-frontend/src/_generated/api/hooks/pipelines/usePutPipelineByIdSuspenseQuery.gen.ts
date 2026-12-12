@@ -4,9 +4,9 @@ import type { UseSuspenseQueryOptions } from "@tanstack/react-query";
 
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 
-import type { SavePipelineError } from "..\\..\\types.gen";
+import type { SavePipelineError } from "../../types.gen";
 
-import { putPipelineById } from "..\\..\\requests\\pipelines\\putPipelineById.gen";
+import { putPipelineById } from "../../requests/pipelines/putPipelineById.gen";
 
 type PutPipelineByIdHookData = Awaited<ReturnType<typeof putPipelineById>>;
 

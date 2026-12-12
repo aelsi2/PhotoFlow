@@ -4,9 +4,9 @@ import type { UseQueryOptions } from "@tanstack/react-query";
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
-import type { CreatePipelineError } from "..\\..\\types.gen";
+import type { CreatePipelineError } from "../../types.gen";
 
-import { postPipelines } from "..\\..\\requests\\pipelines\\postPipelines.gen";
+import { postPipelines } from "../../requests/pipelines/postPipelines.gen";
 
 type PostPipelinesHookData = Awaited<ReturnType<typeof postPipelines>>;
 
