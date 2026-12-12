@@ -1,8 +1,9 @@
 import { Box, Menu } from "@mantine/core";
 import { addEdge, Background, Controls, ReactFlow } from "@xyflow/react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import type {
+  ReactFlowInstance,
   Node,
   Edge,
   OnNodesChange,
@@ -11,15 +12,11 @@ import type {
 } from "@xyflow/react";
 import "@xyflow/react/style.css";
 
-const initialNodes = [
-  { id: "n1", position: { x: 0, y: 0 }, data: { label: "Node 1" } },
-  { id: "n2", position: { x: 0, y: 100 }, data: { label: "Node 2" } },
-];
-const initialEdges = [{ id: "n1-n2", source: "n1", target: "n2" }];
-
 export const PipelineEditorPage = () => {
-  const [nodes, setNodes] = useState<Node[]>(initialNodes);
-  const [edges, setEdges] = useState<Edge[]>(initialEdges);
+  const flowInstance = useRef<ReactFlowInstance<Node, Edge>>(undefined);
+  const nodeIdCounter = useRef(1);
+  const [nodes, setNodes] = useState<Node[]>([]);
+  const [edges, setEdges] = useState<Edge[]>([]);
 
   const onNodesChange: OnNodesChange = useCallback(
     (changes) => setNodes((nodesSnapshot) => changes.applyTo(nodesSnapshot)),
@@ -33,12 +30,30 @@ export const PipelineEditorPage = () => {
     (params) => setEdges((edgesSnapshot) => addEdge(params, edgesSnapshot)),
     [],
   );
+  const onAddNode: React.MouseEventHandler = (event) => {
+    const eventPosition = {
+      x: event.clientX,
+      y: event.clientY,
+    };
+    const position =
+      flowInstance.current?.screenToFlowPosition(eventPosition) ??
+      eventPosition;
+    const node: Node = {
+      id: `n${nodeIdCounter.current}`,
+      position,
+      data: { label: `Node ${nodeIdCounter.current}` },
+    };
+
+    setNodes([...nodes, node]);
+    nodeIdCounter.current++;
+  };
 
   return (
     <Box w="100%" h="100dvh">
       <Menu clickOutsideCapture>
         <Menu.ContextMenu>
           <ReactFlow
+            onInit={(instance) => (flowInstance.current = instance)}
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
@@ -52,7 +67,7 @@ export const PipelineEditorPage = () => {
         </Menu.ContextMenu>
 
         <Menu.Dropdown>
-          <Menu.Item>Add node</Menu.Item>
+          <Menu.Item onClick={onAddNode}>Add node</Menu.Item>
         </Menu.Dropdown>
       </Menu>
     </Box>
