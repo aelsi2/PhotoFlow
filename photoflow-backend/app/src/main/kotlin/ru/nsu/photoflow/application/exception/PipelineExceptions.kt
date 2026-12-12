@@ -9,11 +9,6 @@ class PipelineNotFoundException(
     id: Int,
 ) : PipelineException("Pipeline with id=$id not found")
 
-class PipelineNameAlreadyInUseException(
-    name: String,
-    val existingPipelineId: Int,
-) : PipelineException("Pipeline name '$name' is already in use")
-
 class InvalidPipelineException(
     message: String,
 ) : PipelineException(message)

@@ -53,12 +53,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: A pipeline with this name already exists
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PipelineNameConflictResponse"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -96,6 +90,74 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/InternalError"
+    put:
+      tags: [Pipelines]
+      summary: Save a pipeline by ID
+      operationId: savePipeline
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Pipeline identifier
+          schema:
+            type: integer
+            format: int32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePipelineRequest"
+      responses:
+        "200":
+          description: Pipeline saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineResponse"
+        "400":
+          description: Invalid request (blank name, malformed JSON, non-integer ID)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Pipeline not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Pipelines]
+      summary: Delete a pipeline by ID
+      operationId: deletePipelineById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Pipeline identifier
+          schema:
+            type: integer
+            format: int32
+      responses:
+        "204":
+          description: Pipeline deleted
+        "400":
+          description: Pipeline ID is not an integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Pipeline not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
 components:
   schemas:
@@ -105,7 +167,16 @@ components:
       properties:
         name:
           type: string
-          description: Unique pipeline name
+          description: Pipeline name
+          minLength: 1
+          example: Resize and watermark
+    SavePipelineRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Pipeline name
           minLength: 1
           example: Resize and watermark
     PipelineResponse:
@@ -129,19 +200,6 @@ components:
           type: string
           description: Human-readable error message
           example: Pipeline with id=42 not found
-    PipelineNameConflictResponse:
-      type: object
-      required: [message, existingPipelineId]
-      properties:
-        message:
-          type: string
-          description: Human-readable error message
-          example: Pipeline name 'Resize and watermark' is already in use
-        existingPipelineId:
-          type: integer
-          format: int32
-          description: ID of the existing pipeline with the same name
-          example: 42
   responses:
     InternalError:
       description: Internal server error
