@@ -11,4 +11,5 @@ class PipelineNotFoundException(
 
 class InvalidPipelineException(
     message: String,
-) : PipelineException(message)
+    cause: Throwable? = null,
+) : PipelineException(message, cause)

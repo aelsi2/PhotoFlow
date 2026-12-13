@@ -11,14 +11,14 @@ fun CreatePipelineRequest.toPipelineName() =
     try {
         PipelineName(name)
     } catch (e: IllegalArgumentException) {
-        throw InvalidPipelineException(e.message ?: "Invalid pipeline")
+        throw InvalidPipelineException(e.message ?: "Invalid pipeline", cause = e)
     }
 
 fun SavePipelineRequest.toPipelineName() =
     try {
         PipelineName(name)
     } catch (e: IllegalArgumentException) {
-        throw InvalidPipelineException(e.message ?: "Invalid pipeline")
+        throw InvalidPipelineException(e.message ?: "Invalid pipeline", cause = e)
     }
 
 fun Pipeline.toResponse() =
