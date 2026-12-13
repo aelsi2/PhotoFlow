@@ -5,10 +5,10 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.dsl.module
+import ru.nsu.photoflow.application.repository.PipelineRepository
 import ru.nsu.photoflow.application.service.BlockTypeService
 import ru.nsu.photoflow.application.service.PipelineService
 import ru.nsu.photoflow.application.service.PipelineValidator
-import ru.nsu.photoflow.domain.repository.PipelineRepository
 import ru.nsu.photoflow.infrastructure.db.BlockTypesTable
 import ru.nsu.photoflow.infrastructure.db.PipelinesTable
 import ru.nsu.photoflow.infrastructure.repository.SqlitePipelineRepository

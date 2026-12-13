@@ -45,6 +45,10 @@ class ApiTest {
                     return body
                 }
                 assertContains(api("GET", "pipelines/1", 200), "\"version\":1")
+                api("POST", "pipelines", 400, """{"name":"  "}""")
+                api("PUT", "pipelines/1", 400, """{"name":" ","version":1}""")
+                api("PUT", "pipelines/1", 400, """{"name":"old","version":-1}""")
+                api("GET", "pipelines/-1", 400)
                 api("POST", "pipelines", 409, """{"name":"old"}""")
                 api("POST", "pipelines", 201, """{"name":"new"}""")
                 assertContains(api("GET", "block-types", 200), "IMPORT")
@@ -55,7 +59,8 @@ class ApiTest {
                 api("PUT", "block-types/1", 409, save)
                 val block = """{"id":7,"typeId":{"type":"user","id":1},"params":{},"position":{"x":1,"y":2}}"""
                 val graph = """{"name":"changed","version":1,"blocks":[$block]}"""
-                api("PUT", "pipelines/2", 200, graph)
+                assertContains(api("PUT", "pipelines/2", 200, graph), "\"version\":2")
+                assertContains(api("GET", "pipelines/2", 200), "\"name\":\"changed\"")
                 api("PUT", "pipelines/2", 409, graph)
                 api("PUT", "pipelines/2", 400, """{"version":2,"name":"bad","blocks":[$block,$block]}""")
                 assertContains(api("GET", "pipelines/2", 200), "\"id\":7")

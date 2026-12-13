@@ -12,6 +12,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import ru.nsu.photoflow.application.exception.ConflictException
+import ru.nsu.photoflow.application.repository.PipelineRepository
 import ru.nsu.photoflow.core.block_types.BlockInputState
 import ru.nsu.photoflow.core.block_types.BlockTypeId
 import ru.nsu.photoflow.core.block_types.BuiltinBlockTypeId
@@ -23,7 +24,6 @@ import ru.nsu.photoflow.core.block_types.builtin.SplitBlockType
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.serialization.ModelSerializer
 import ru.nsu.photoflow.core.signature.BlockSignature
-import ru.nsu.photoflow.domain.repository.PipelineRepository
 import ru.nsu.photoflow.infrastructure.db.BlockTypesTable as Types
 
 @Serializable
@@ -112,7 +112,7 @@ class BlockTypeService(
 
     private fun checkUsage(id: BlockTypeId.User) {
         val affected = pipelines.findAll().filter { pipeline -> pipeline.data.blocks.any { it.typeId == id } }
-        if (affected.isNotEmpty()) throw ConflictException("Used by pipelines: " + affected.joinToString { it.id.toString() })
+        if (affected.isNotEmpty()) throw ConflictException("Used by pipelines: " + affected.joinToString { it.key.id.toString() })
     }
 
     fun save(

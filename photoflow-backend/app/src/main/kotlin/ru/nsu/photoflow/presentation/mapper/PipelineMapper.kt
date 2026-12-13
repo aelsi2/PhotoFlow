@@ -1,31 +1,25 @@
 package ru.nsu.photoflow.presentation.mapper
 
 import ru.nsu.photoflow.application.exception.InvalidPipelineException
-import ru.nsu.photoflow.domain.model.Pipeline
-import ru.nsu.photoflow.domain.model.PipelineName
-import ru.nsu.photoflow.presentation.dto.CreatePipelineRequest
+import ru.nsu.photoflow.core.pipeline.Pipeline
+import ru.nsu.photoflow.core.pipeline.PipelineData
+import ru.nsu.photoflow.core.pipeline.PipelineKey
 import ru.nsu.photoflow.presentation.dto.PipelineResponse
 import ru.nsu.photoflow.presentation.dto.SavePipelineRequest
 
-fun CreatePipelineRequest.toPipelineName() =
-    try {
-        PipelineName(name)
-    } catch (e: IllegalArgumentException) {
-        throw InvalidPipelineException(e.message ?: "Invalid pipeline")
-    }
-
-fun SavePipelineRequest.toPipelineName() =
-    try {
-        PipelineName(name)
-    } catch (e: IllegalArgumentException) {
-        throw InvalidPipelineException(e.message ?: "Invalid pipeline")
-    }
+fun SavePipelineRequest.toPipeline(id: UInt): Pipeline {
+    if (version < 1) throw InvalidPipelineException("Pipeline version must be positive")
+    return Pipeline(
+        key = PipelineKey(id, version.toUInt()),
+        data = PipelineData(name, directory, parameters, blocks, connections),
+    )
+}
 
 fun Pipeline.toResponse() =
     PipelineResponse(
-        id = id,
-        name = name.value,
-        version = version,
+        id = key.id.toInt(),
+        name = data.name,
+        version = key.version.toInt(),
         directory = data.directory,
         parameters = data.params,
         blocks = data.blocks,

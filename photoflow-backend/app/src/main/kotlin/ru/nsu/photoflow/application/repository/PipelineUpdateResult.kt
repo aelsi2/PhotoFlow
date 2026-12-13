@@ -1,4 +1,4 @@
-package ru.nsu.photoflow.domain.repository
+package ru.nsu.photoflow.application.repository
 
 sealed interface PipelineUpdateResult {
     data object Success : PipelineUpdateResult

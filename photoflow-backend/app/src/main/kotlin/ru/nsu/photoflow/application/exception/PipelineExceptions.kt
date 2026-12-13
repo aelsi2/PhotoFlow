@@ -10,7 +10,7 @@ sealed class PipelineException(
 ) : RuntimeException(message, cause)
 
 class PipelineNotFoundException(
-    id: Int,
+    id: UInt,
 ) : PipelineException("Pipeline with id=$id not found")
 
 class InvalidPipelineException(
