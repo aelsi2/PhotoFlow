@@ -1,18 +1,11 @@
 package ru.nsu.photoflow.application.service
 
-import kotlinx.serialization.Serializable
-import org.jetbrains.exposed.v1.core.ResultRow
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.neq
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.jetbrains.exposed.v1.jdbc.update
+import ru.nsu.photoflow.application.exception.BlockTypeMissingException
 import ru.nsu.photoflow.application.exception.ConflictException
+import ru.nsu.photoflow.application.model.BlockDefinition
+import ru.nsu.photoflow.application.repository.BlockTypeRepository
 import ru.nsu.photoflow.application.repository.PipelineRepository
+import ru.nsu.photoflow.application.repository.TransactionRunner
 import ru.nsu.photoflow.core.block_types.BlockInputState
 import ru.nsu.photoflow.core.block_types.BlockTypeId
 import ru.nsu.photoflow.core.block_types.BuiltinBlockTypeId
@@ -22,23 +15,12 @@ import ru.nsu.photoflow.core.block_types.builtin.ExportBlockType
 import ru.nsu.photoflow.core.block_types.builtin.ImportBlockType
 import ru.nsu.photoflow.core.block_types.builtin.SplitBlockType
 import ru.nsu.photoflow.core.parameters.ParamValueSet
-import ru.nsu.photoflow.core.serialization.ModelSerializer
 import ru.nsu.photoflow.core.signature.BlockSignature
-import ru.nsu.photoflow.infrastructure.db.BlockTypesTable as Types
-
-@Serializable
-data class BlockDefinition(
-    val id: BlockTypeId,
-    val version: Int,
-    val signature: BlockSignature,
-    val action: String? = null,
-)
-
-class BlockTypeMissing : RuntimeException()
 
 class BlockTypeService(
-    private val db: Database,
+    private val repository: BlockTypeRepository,
     private val pipelines: PipelineRepository,
+    private val transactions: TransactionRunner,
 ) {
     private val builtins =
         mapOf(
@@ -49,31 +31,14 @@ class BlockTypeService(
             BuiltinBlockTypeId.CAST to CastBlockType(),
         )
 
-    private fun ResultRow.definition() =
-        BlockDefinition(
-            BlockTypeId.User(this[Types.id].value.toUInt()),
-            this[Types.version],
-            ModelSerializer.NETWORK.decodeFromString(this[Types.signature]),
-            this[Types.action],
-        )
+    fun getAll(): List<BlockDefinition<BlockTypeId>> =
+        builtins.map { (id, type) -> BlockDefinition(BlockTypeId.Builtin(id), 1, type.getSignature()) } +
+            repository.findAll()
 
-    fun getAll() =
-        transaction(db) {
-            builtins.map { (id, type) -> BlockDefinition(BlockTypeId.Builtin(id), 1, type.getSignature()) } +
-                Types.selectAll().map { it.definition() }
-        }
-
-    fun get(id: BlockTypeId): BlockDefinition =
+    fun get(id: BlockTypeId): BlockDefinition<BlockTypeId> =
         when (id) {
             is BlockTypeId.Builtin -> BlockDefinition(id, 1, builtins.getValue(id.builtinId).getSignature())
-            is BlockTypeId.User ->
-                transaction(db) {
-                    Types
-                        .selectAll()
-                        .where { Types.id eq id.id.toInt() }
-                        .singleOrNull()
-                        ?.definition() ?: throw BlockTypeMissing()
-                }
+            is BlockTypeId.User -> repository.findById(id) ?: throw BlockTypeMissingException()
         }
 
     fun infer(
@@ -88,31 +53,27 @@ class BlockTypeService(
 
     private fun checkName(
         name: String,
-        except: Int = 0,
+        except: BlockTypeId.User? = null,
     ) {
         require(name.isNotBlank())
-        if (builtins.values.any { it.getSignature().name == name } ||
-            Types.selectAll().where { (Types.name eq name) and (Types.id neq except) }.any()
-        ) {
+        val owner = repository.findIdByName(name)
+        if (builtins.values.any { it.getSignature().name == name } || (owner != null && owner != except)) {
             throw ConflictException("Block type name already in use")
         }
     }
 
     fun create(name: String) =
-        transaction(db) {
+        transactions.run {
             checkName(name)
-            val signature = BlockSignature(name)
-            val key =
-                Types.insert {
-                    it[Types.name] = name
-                    it[Types.signature] = ModelSerializer.NETWORK.encodeToString(signature)
-                } get Types.id
-            BlockDefinition(BlockTypeId.User(key.value.toUInt()), 1, signature)
+            repository.create(BlockSignature(name))
         }
 
     private fun checkUsage(id: BlockTypeId.User) {
         val affected = pipelines.findAll().filter { pipeline -> pipeline.data.blocks.any { it.typeId == id } }
-        if (affected.isNotEmpty()) throw ConflictException("Used by pipelines: " + affected.joinToString { it.key.id.toString() })
+        if (affected.isNotEmpty()) {
+            val ids = affected.joinToString { it.key.id.toString() }
+            throw ConflictException("Used by pipelines: $ids")
+        }
     }
 
     fun save(
@@ -121,26 +82,23 @@ class BlockTypeService(
         signature: BlockSignature,
         action: String,
         confirm: Boolean,
-    ) = transaction(db) {
+    ) = transactions.run {
         require(action.isNotBlank())
         val old = get(id)
-        if (version != old.version) throw ConflictException("Block type changed. Reload before saving.")
-        checkName(signature.name, id.id.toInt())
+        if (version != old.version) versionConflict()
+        checkName(signature.name, id)
         if (!confirm && old.signature != signature) checkUsage(id)
-        Types.update({ Types.id eq id.id.toInt() }) {
-            it[Types.name] = signature.name
-            it[Types.version] = version + 1
-            it[Types.signature] = ModelSerializer.NETWORK.encodeToString(signature)
-            it[Types.action] = action
-        }
-        BlockDefinition(id, version + 1, signature, action)
+        val updated = BlockDefinition(id, version + 1, signature, action)
+        if (!repository.update(updated, version)) versionConflict()
+        updated
     }
 
+    private fun versionConflict(): Nothing = throw ConflictException("Block type changed. Reload before saving.")
+
     fun delete(id: BlockTypeId.User) {
-        transaction(db) {
-            get(id)
+        transactions.run {
             checkUsage(id)
-            Types.deleteWhere { Types.id eq id.id.toInt() }
+            if (!repository.deleteById(id)) throw BlockTypeMissingException()
         }
     }
 }

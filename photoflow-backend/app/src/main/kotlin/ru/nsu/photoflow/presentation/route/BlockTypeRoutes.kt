@@ -21,6 +21,7 @@ import ru.nsu.photoflow.core.block_types.BlockTypeId
 import ru.nsu.photoflow.core.block_types.BuiltinBlockTypeId
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.signature.BlockSignature
+import ru.nsu.photoflow.presentation.mapper.toResponse
 
 @Serializable
 private data class CreateBlockTypeRequest(
@@ -51,21 +52,24 @@ private fun ApplicationCall.typeId(): BlockTypeId {
     return BlockTypeId.Builtin(builtin)
 }
 
-private fun ApplicationCall.userId() = typeId() as? BlockTypeId.User ?: throw ConflictException("Built-in types are read-only")
+private fun ApplicationCall.userId() =
+    typeId() as? BlockTypeId.User
+        ?: throw ConflictException("Built-in types are read-only")
 
 fun Route.blockTypeRoutes(service: BlockTypeService) {
     route("/api/v1/block-types") {
-        get { call.respond(service.getAll()) }
-        get("/{id}") { call.respond(service.get(call.typeId())) }
+        get { call.respond(service.getAll().map { it.toResponse() }) }
+        get("/{id}") { call.respond(service.get(call.typeId()).toResponse()) }
         post {
             val result = service.create(call.receive<CreateBlockTypeRequest>().name)
-            call.response.header(HttpHeaders.Location, "/api/v1/block-types/${(result.id as BlockTypeId.User).id}")
-            call.respond(HttpStatusCode.Created, result)
+            call.response.header(HttpHeaders.Location, "/api/v1/block-types/${result.id.id}")
+            call.respond(HttpStatusCode.Created, result.toResponse())
         }
         put("/{id}") {
             val id = call.userId()
             val request = call.receive<SaveBlockTypeRequest>()
-            call.respond(service.save(id, request.version, request.signature, request.action, request.confirm))
+            val saved = service.save(id, request.version, request.signature, request.action, request.confirm)
+            call.respond(saved.toResponse())
         }
         delete("/{id}") {
             service.delete(call.userId())
