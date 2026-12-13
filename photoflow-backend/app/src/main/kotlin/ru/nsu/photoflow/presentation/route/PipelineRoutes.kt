@@ -13,6 +13,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import ru.nsu.photoflow.application.service.PipelineService
+import ru.nsu.photoflow.core.pipeline.PipelineData
 import ru.nsu.photoflow.domain.model.Pipeline
 import ru.nsu.photoflow.presentation.dto.CreatePipelineRequest
 import ru.nsu.photoflow.presentation.dto.SavePipelineRequest
@@ -53,6 +54,8 @@ fun Route.pipelineRoutes(service: PipelineService) {
                     Pipeline(
                         id = id,
                         name = request.toPipelineName(),
+                        version = request.version,
+                        data = PipelineData(request.name, request.directory, request.parameters, request.blocks, request.connections),
                     ),
                 )
 

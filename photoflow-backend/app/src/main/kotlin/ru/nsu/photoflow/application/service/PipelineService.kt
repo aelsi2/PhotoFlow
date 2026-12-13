@@ -8,6 +8,7 @@ import ru.nsu.photoflow.domain.repository.PipelineUpdateResult
 
 class PipelineService(
     private val repository: PipelineRepository,
+    private val validator: PipelineValidator,
 ) {
     fun getAll(): List<Pipeline> = repository.findAll()
 
@@ -15,11 +16,13 @@ class PipelineService(
 
     fun create(name: PipelineName): Pipeline = repository.create(name)
 
-    fun save(pipeline: Pipeline): Pipeline =
-        when (val result = repository.update(pipeline)) {
-            is PipelineUpdateResult.Success -> pipeline
+    fun save(pipeline: Pipeline): Pipeline {
+        validator.validate(pipeline.data)
+        return when (val result = repository.update(pipeline)) {
+            is PipelineUpdateResult.Success -> pipeline.copy(version = pipeline.version + 1)
             is PipelineUpdateResult.NotFound -> throw PipelineNotFoundException(pipeline.id)
         }
+    }
 
     fun delete(id: Int) {
         if (!repository.deleteById(id)) {

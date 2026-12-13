@@ -25,4 +25,9 @@ fun Pipeline.toResponse() =
     PipelineResponse(
         id = id,
         name = name.value,
+        version = version,
+        directory = data.directory,
+        parameters = data.params,
+        blocks = data.blocks,
+        connections = data.connections,
     )
