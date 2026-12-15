@@ -6,6 +6,10 @@ export const zCreatePipelineRequest = z.object({
     name: z.string().min(1)
 });
 
+export const zSavePipelineRequest = z.object({
+    name: z.string().min(1)
+});
+
 export const zPipelineResponse = z.object({
     id: z.int(),
     name: z.string()
@@ -37,6 +41,19 @@ export const zCreatePipelineData = z.object({
  */
 export const zCreatePipelineResponse = zPipelineResponse;
 
+export const zDeletePipelineByIdData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.int()
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Pipeline deleted
+ */
+export const zDeletePipelineByIdResponse = z.void();
+
 export const zGetPipelineByIdData = z.object({
     body: z.optional(z.never()),
     path: z.object({
@@ -49,3 +66,16 @@ export const zGetPipelineByIdData = z.object({
  * Pipeline found
  */
 export const zGetPipelineByIdResponse = zPipelineResponse;
+
+export const zSavePipelineData = z.object({
+    body: zSavePipelineRequest,
+    path: z.object({
+        id: z.int()
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Pipeline saved
+ */
+export const zSavePipelineResponse = zPipelineResponse;

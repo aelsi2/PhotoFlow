@@ -1,10 +1,20 @@
-import { Badge, Button, Group, Table, TextInput, Title } from "@mantine/core";
+import {
+  ActionIcon,
+  Badge,
+  Button,
+  Group,
+  Table,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import {
   getPipelinesQueryKey,
+  useDeletePipelineByIdMutation,
   useGetPipelinesSuspenseQuery,
   usePostPipelinesMutation,
   type CreatePipelineData,
@@ -26,6 +36,14 @@ export const PipelinesPage = () => {
           queryKey: [getPipelinesQueryKey],
         });
       },
+    },
+  });
+  const deletePipelineMutation = useDeletePipelineByIdMutation({
+    params: {
+      onSuccess: () =>
+        queryClient.invalidateQueries({
+          queryKey: [getPipelinesQueryKey],
+        }),
     },
   });
   const [newPipelineData, setNewPipelineData] = useState<
@@ -76,6 +94,7 @@ export const PipelinesPage = () => {
           <Table.Tr>
             <Table.Th>Id</Table.Th>
             <Table.Th>Name</Table.Th>
+            <Table.Th w={1} />
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -90,6 +109,25 @@ export const PipelinesPage = () => {
                 >
                   {pipeline.name}
                 </Link>
+              </Table.Td>
+              <Table.Td>
+                <ActionIcon
+                  variant="subtle"
+                  color="red"
+                  aria-label={`Delete pipeline ${pipeline.name}`}
+                  loading={
+                    deletePipelineMutation.isPending &&
+                    deletePipelineMutation.variables?.path.id === pipeline.id
+                  }
+                  disabled={deletePipelineMutation.isPending}
+                  onClick={() =>
+                    deletePipelineMutation.mutate({
+                      path: { id: pipeline.id },
+                    })
+                  }
+                >
+                  <Trash2 size={16} />
+                </ActionIcon>
               </Table.Td>
             </Table.Tr>
           ))}

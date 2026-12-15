@@ -2,7 +2,14 @@
 
 export type CreatePipelineRequest = {
     /**
-     * Unique pipeline name
+     * Pipeline name
+     */
+    name: string;
+};
+
+export type SavePipelineRequest = {
+    /**
+     * Pipeline name
      */
     name: string;
 };
@@ -63,10 +70,6 @@ export type CreatePipelineErrors = {
      */
     400: ErrorResponse;
     /**
-     * A pipeline with this name already exists
-     */
-    409: ErrorResponse;
-    /**
      * Internal server error
      */
     500: ErrorResponse;
@@ -82,6 +85,44 @@ export type CreatePipelineResponses = {
 };
 
 export type CreatePipelineResponse = CreatePipelineResponses[keyof CreatePipelineResponses];
+
+export type DeletePipelineByIdData = {
+    body?: never;
+    path: {
+        /**
+         * Pipeline identifier
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/pipelines/{id}';
+};
+
+export type DeletePipelineByIdErrors = {
+    /**
+     * Pipeline ID is not an integer
+     */
+    400: ErrorResponse;
+    /**
+     * Pipeline not found
+     */
+    404: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type DeletePipelineByIdError = DeletePipelineByIdErrors[keyof DeletePipelineByIdErrors];
+
+export type DeletePipelineByIdResponses = {
+    /**
+     * Pipeline deleted
+     */
+    204: void;
+};
+
+export type DeletePipelineByIdResponse = DeletePipelineByIdResponses[keyof DeletePipelineByIdResponses];
 
 export type GetPipelineByIdData = {
     body?: never;
@@ -120,6 +161,44 @@ export type GetPipelineByIdResponses = {
 };
 
 export type GetPipelineByIdResponse = GetPipelineByIdResponses[keyof GetPipelineByIdResponses];
+
+export type SavePipelineData = {
+    body: SavePipelineRequest;
+    path: {
+        /**
+         * Pipeline identifier
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/pipelines/{id}';
+};
+
+export type SavePipelineErrors = {
+    /**
+     * Invalid request (blank name, malformed JSON, non-integer ID)
+     */
+    400: ErrorResponse;
+    /**
+     * Pipeline not found
+     */
+    404: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type SavePipelineError = SavePipelineErrors[keyof SavePipelineErrors];
+
+export type SavePipelineResponses = {
+    /**
+     * Pipeline saved
+     */
+    200: PipelineResponse;
+};
+
+export type SavePipelineResponse = SavePipelineResponses[keyof SavePipelineResponses];
 
 export type ClientOptions = {
     baseUrl: 'http://localhost:8080' | (string & {});

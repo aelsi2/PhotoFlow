@@ -1,5 +1,6 @@
 import { AppShell } from "@mantine/core";
 import { Outlet } from "@tanstack/react-router";
+
 import { SidebarContent } from "./components/sidebar";
 
 export const App = () => (
