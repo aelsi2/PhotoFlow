@@ -1,7 +1,7 @@
-import { ActionIcon, Group, Text, TextInput, Title } from "@mantine/core";
+import { ActionIcon, Button, Group, Text, TextInput, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { Check, Pencil, X } from "lucide-react";
+import { CornerDownLeft, Pencil } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -84,10 +84,10 @@ export const PipelineDetailsPage = () => {
       }}
     >
       <Group gap="xs">
-        <Title order={2}>{pipelineIdLabel}</Title>
         <TextInput
           value={editedPipelineData.name}
           placeholder="Pipeline name"
+          flex={1}
           autoFocus
           disabled={savePipelineMutation.isPending}
           onChange={(event) =>
@@ -102,25 +102,25 @@ export const PipelineDetailsPage = () => {
             }
           }}
         />
-        <ActionIcon
+        <Button
           type="submit"
-          variant="subtle"
           color="green"
+          rightSection={<CornerDownLeft size={20}/>}
           aria-label="Save pipeline name"
           disabled={!editedPipelineData.name.trim()}
           loading={savePipelineMutation.isPending}
         >
-          <Check size={18} />
-        </ActionIcon>
-        <ActionIcon
-          variant="subtle"
+          Save
+        </Button>
+        <Button
+          variant="light"
           color="gray"
           aria-label="Cancel editing"
           disabled={savePipelineMutation.isPending}
           onClick={() => setEditedPipelineData(null)}
         >
-          <X size={18} />
-        </ActionIcon>
+          Cancel
+        </Button>
       </Group>
     </form>
   );
