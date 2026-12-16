@@ -35,11 +35,13 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
         }
         visitedIds.add(blockState.block.id)
 
-        val signature = blockState.signature ?: return
         val block = blockState.block
-        for ((key, _, _, required) in signature.inputs) {
-            if (required && blockState.inputs[key] == null) {
-                errors.addLast(Error.RequiredPortNotConnected(block.id, key))
+        val signature = blockState.signature
+        if (signature != null) {
+            for ((key, _, _, required) in signature.inputs) {
+                if (required && blockState.inputs[key] == null) {
+                    errors.addLast(Error.MissingInput(block.id, key))
+                }
             }
         }
         for (input in blockState.inputs) {
@@ -58,7 +60,7 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
                 continue
             }
             if (paramValue is ParamBinding) {
-                val pipelineParam = resolved.pipeline.params.byKey[paramKey]
+                val pipelineParam = resolved.pipeline.params.byKey[paramValue.targetKey]
                 if (pipelineParam == null) {
                     errors.addLast(Error.InvalidBinding(block.id, paramKey))
                 } else if (!paramType.isSuper(pipelineParam.type)) {
@@ -81,11 +83,8 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
         for (extraKey in blockState.inputs.keys - signature.inputs.byKey.keys) {
             errors.addLast(Error.ExtraneousConnection(block.id, extraKey))
         }
-        for ((key, _, constraint, required) in signature.inputs) {
+        for ((key, _, constraint, _) in signature.inputs) {
             val connectedType = inputState[key]
-            if (key !in blockState.inputs && required) {
-                errors.addLast(Error.MissingInput(block.id, key))
-            }
             if (connectedType != null && !constraint.accepts(connectedType)) {
                 errors.addLast(Error.InputTypeMismatch(block.id, key))
             }
@@ -119,9 +118,7 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
         val pipeline: PipelineData,
 
         /**
-         * The list of errors encountered during sorting, signature resolution and validation.
-         * If there are errors, [blocks] contains a best-effort result,
-         * with possibly missing nodes, dependencies or block signatures.
+         * The list of errors encountered validation.
          */
         val errors: List<Error>
     ) {
@@ -131,7 +128,7 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
          */
         fun throwIfError() {
             if (errors.isNotEmpty()) {
-                throw IllegalStateException("Pipeline has errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
+                throw IllegalStateException("Pipeline validation errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
             }
         }
     }
@@ -186,12 +183,6 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
             Error {
             override fun toString(): String {
                 return "Block $blockId has a broken dependency on block $otherBlockId port $otherPortKey"
-            }
-        }
-
-        data class RequiredPortNotConnected(override val blockId: UInt, val portKey: String) : Error {
-            override fun toString(): String {
-                return "Block $blockId has a required port unconnected: $portKey"
             }
         }
     }

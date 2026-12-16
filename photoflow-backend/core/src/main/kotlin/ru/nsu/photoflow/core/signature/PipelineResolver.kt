@@ -18,9 +18,9 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
         for (blockState in sorted.blocks) {
             val block = blockState.block
             val blockState = if (typeRegistry.isKnown(block.typeId)) {
-                blockState.let(::updateInputs).let {
+                blockState.let(::updateInputs).let { blockState ->
                     val inputState = getInputState(blockState)
-                    tryResolveSignature(it, inputState)
+                    tryResolveSignature(blockState, inputState)
                 }
             } else {
                 errors.addLast(Error.UnknownType(block.id, block.typeId))
@@ -59,7 +59,6 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
     }
 
     private fun getInputState(blockState: BlockState): BlockInputState {
-        val block = blockState.block
         val inputState = HashMap<String, OutputType>()
         for ((key, other) in blockState.inputs.entries) {
             val otherBlockId = other.block.block.id
@@ -68,8 +67,6 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
             val outputType = otherSignature?.outputs?.byKey?.get(otherPortKey)?.type
             if (outputType != null) {
                 inputState[key] = outputType
-            } else {
-                errors.addLast(Error.BrokenDependency(block.id, otherBlockId, otherPortKey))
             }
         }
         return inputState
@@ -85,17 +82,16 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
         val pipeline: PipelineData,
 
         /**
-         * The resulting list of [BlockState] items where the block with the lowest index has no dependencies,
-         * and the block with the highest index has the greatest dependency depth.
+         * The resulting list of [BlockState] items with resolved signatures,
+         * in the same order as in [PipelineSorter.Result].
          *
-         * If there were no errors, all items have an associated [BlockSignature].
+         * If there are no errors, all items have an associated [BlockSignature].
          */
         val blocks: List<BlockState>,
 
         /**
-         * The list of errors encountered during sorting and signature resolution.
-         * If there are errors, [blocks] contains a best-effort result,
-         * with possibly missing nodes, dependencies or block signatures.
+         * The list of errors encountered during signature resolution.
+         * If there are errors, [blocks] contains a best-effort result, with possibly missing block signatures.
          */
         val errors: List<Error>
     ) {
@@ -107,7 +103,7 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
             if (errors.isEmpty()) {
                 return blocks
             }
-            throw IllegalStateException("Pipeline has errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
+            throw IllegalStateException("Pipeline resolution errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
         }
     }
 
@@ -123,13 +119,6 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
         data class TypeResolveError(override val blockId: UInt, val error: Exception) : Error {
             override fun toString(): String {
                 return "Error while resolving block signature for $blockId: $error"
-            }
-        }
-
-        data class BrokenDependency(override val blockId: UInt, val otherBlockId: UInt, val otherPortKey: String) :
-            Error {
-            override fun toString(): String {
-                return "Block $blockId has a broken dependency on block $otherBlockId port $otherPortKey"
             }
         }
     }
