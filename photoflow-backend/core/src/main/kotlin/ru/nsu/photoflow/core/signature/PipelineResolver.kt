@@ -4,39 +4,18 @@ import ru.nsu.photoflow.core.block_types.BlockInputState
 import ru.nsu.photoflow.core.block_types.BlockTypeId
 import ru.nsu.photoflow.core.pipeline.BlockState
 import ru.nsu.photoflow.core.pipeline.PipelineData
-import ru.nsu.photoflow.core.pipeline.TopoSort
+import ru.nsu.photoflow.core.pipeline.PipelineSorter
 
 /**
- * Sorts the pipeline graph topologically and resolves all block signatures.
- *
- * The sorted blocks with signatures are stored in [resolved].
- * Does not throw exceptions. Error objects are stored in [errors].
+ * Helper class for resolving all block signatures in a pipeline.
  */
-class PipelineResolver(pipeline: PipelineData, private val typeRegistry: BlockTypeRegistry) {
-    /**
-     * The resulting list of [BlockState] items where the block with the lowest index has no dependencies,
-     * and the block with the highest index has the greatest dependency depth.
-     *
-     * If there were no errors, all items have an associated [BlockSignature].
-     */
-    val resolved: List<BlockState>
-        field: MutableList<BlockState> = ArrayList()
-
-    /**
-     * The list of errors encountered during sorting and signature resolution.
-     * If there are errors, [resolved] contains a best-effort result,
-     * with possibly missing nodes, dependencies or block signatures.
-     */
-    val errors: List<Error>
-        field: MutableList<Error> = ArrayList()
-
+class PipelineResolver(private val sorted: PipelineSorter.Result, private val typeRegistry: BlockTypeRegistry) {
+    private val blocks = ArrayList<BlockState>()
+    private val errors = ArrayList<Error>()
     private val resolvedStates = HashMap<UInt, BlockState>()
 
-    init {
-        val topoSort = TopoSort(pipeline)
-        errors.addAll(topoSort.errors.map { Error.SortError(it.blockId, it) })
-
-        for (blockState in topoSort.sorted) {
+    private val result by lazy {
+        for (blockState in sorted.blocks) {
             val block = blockState.block
             val blockState = if (typeRegistry.isKnown(block.typeId)) {
                 blockState.let(::updateInputs).let {
@@ -48,9 +27,16 @@ class PipelineResolver(pipeline: PipelineData, private val typeRegistry: BlockTy
                 updateInputs(blockState)
             }
             resolvedStates[block.id] = blockState
-            resolved.addLast(blockState)
+            blocks.addLast(blockState)
         }
+        Result(sorted.pipeline, blocks, errors)
     }
+
+    /**
+     * Resolves the block signatures in the pipeline. Does not throw exceptions.
+     * The errors are stored in the returned result.
+     */
+    fun resolve(): Result = result
 
     private fun updateInputs(blockState: BlockState): BlockState {
         val updatedInputs = blockState.inputs.mapValues { (_, output) ->
@@ -89,14 +75,44 @@ class PipelineResolver(pipeline: PipelineData, private val typeRegistry: BlockTy
         return inputState
     }
 
+    /**
+     * The result of a block signature resolution.
+     */
+    class Result internal constructor(
+        /**
+         * The original pipeline.
+         */
+        val pipeline: PipelineData,
+
+        /**
+         * The resulting list of [BlockState] items where the block with the lowest index has no dependencies,
+         * and the block with the highest index has the greatest dependency depth.
+         *
+         * If there were no errors, all items have an associated [BlockSignature].
+         */
+        val blocks: List<BlockState>,
+
+        /**
+         * The list of errors encountered during sorting and signature resolution.
+         * If there are errors, [blocks] contains a best-effort result,
+         * with possibly missing nodes, dependencies or block signatures.
+         */
+        val errors: List<Error>
+    ) {
+
+        /**
+         * Throws an [IllegalStateException] if [errors] is not empty.
+         */
+        fun blocksOrThrow(): List<BlockState> {
+            if (errors.isEmpty()) {
+                return blocks
+            }
+            throw IllegalStateException("Pipeline has errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
+        }
+    }
+
     sealed interface Error {
         val blockId: UInt
-
-        data class SortError(override val blockId: UInt, val sortError: TopoSort.Error) : Error {
-            override fun toString(): String {
-                return sortError.toString()
-            }
-        }
 
         data class UnknownType(override val blockId: UInt, val typeId: BlockTypeId) : Error {
             override fun toString(): String {

@@ -1,47 +1,27 @@
 package ru.nsu.photoflow.core.pipeline
 
-import kotlin.collections.set
-
 /**
- * Sorts the blocks in the pipeline graph topologically.
- *
- * The sorted blocks are stored in [sorted]. Does not throw exceptions. Error objects are stored in [errors].
+ * Helper class for sorting a pipeline topologically.
  */
-class TopoSort(pipeline: PipelineData) {
-    /**
-     * The resulting list of [BlockState] items where the block with the lowest index has no dependencies,
-     * and the block with the highest index has the greatest dependency depth.
-     */
-    val sorted: List<BlockState>
-        field: MutableList<BlockState> = ArrayList()
-
-    /**
-     * The list of errors encountered during sorting.
-     * If there are errors, [sorted] contains a best-effort result, with possibly missing nodes or dependencies.
-     */
-    val errors: List<Error>
-        field: MutableList<Error> = ArrayList()
-
-    private val blocks: BlockSet = pipeline.blocks
+class PipelineSorter(private val pipeline: PipelineData) {
+    private val blocks = ArrayList<BlockState>()
+    private val errors = ArrayList<Error>()
+    private val allBlocks: BlockSet = pipeline.blocks
     private val resultByKey: MutableMap<UInt, BlockState> = HashMap()
     private val visitStates: MutableMap<UInt, VisitState?> = HashMap()
     private val connectionsByBlocks: Map<UInt, List<Connection>> = pipeline.connections.groupBy { it.toId }
 
-    init {
-        for (block in blocks) {
+    private val result by lazy {
+        for (block in allBlocks) {
             visit(block.id)
         }
+        Result(pipeline, blocks, errors)
     }
 
     /**
-     * Throws an [IllegalStateException] if [errors] is not empty.
+     * Sorts the pipeline. Does not throw exceptions. The errors are stored in the returned result.
      */
-    fun resultOrThrow(): List<BlockState> {
-        if (errors.isEmpty()) {
-            return sorted
-        }
-        throw IllegalStateException("Pipeline has errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
-    }
+    fun sort(): Result = result
 
     private fun visit(blockId: UInt): Boolean {
         when (visitStates[blockId]) {
@@ -55,7 +35,7 @@ class TopoSort(pipeline: PipelineData) {
             null -> visitStates[blockId] = VisitState.VISITING
         }
 
-        val block = blocks.byKey[blockId]
+        val block = allBlocks.byKey[blockId]
         if (block == null) {
             errors.addLast(Error.MissingBlock(blockId))
             visitStates[blockId] = VisitState.FAILED
@@ -85,7 +65,7 @@ class TopoSort(pipeline: PipelineData) {
 
         val blockState = BlockState(block, inputs)
         resultByKey[blockId] = blockState
-        sorted.addLast(blockState)
+        blocks.addLast(blockState)
 
         if (hasBrokenDeps) {
             visitStates[blockId] = VisitState.FAILED
@@ -100,6 +80,39 @@ class TopoSort(pipeline: PipelineData) {
         VISITING,
         VISITED,
         FAILED,
+    }
+
+    /**
+     * The result of a topological sort.
+     */
+    class Result internal constructor(
+        /**
+         * The original pipeline.
+         */
+        val pipeline: PipelineData,
+
+        /**
+         * The list of [BlockState] items where the block with the lowest index has no dependencies,
+         * and the block with the highest index has the greatest dependency depth.
+         */
+        val blocks: List<BlockState>,
+
+        /**
+         * The list of errors encountered during sorting.
+         * If there are errors, [blocks] contains a best-effort result, with possibly missing nodes or dependencies.
+         */
+        val errors: List<Error>
+    ) {
+
+        /**
+         * Throws an [IllegalStateException] if [errors] is not empty.
+         */
+        fun blocksOrThrow(): List<BlockState> {
+            if (errors.isEmpty()) {
+                return blocks
+            }
+            throw IllegalStateException("Pipeline has errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
+        }
     }
 
     sealed interface Error {
