@@ -2,6 +2,7 @@ package ru.nsu.photoflow.core.signature
 
 import ru.nsu.photoflow.core.block_types.BlockInputState
 import ru.nsu.photoflow.core.block_types.BlockTypeId
+import ru.nsu.photoflow.core.block_types.registry.BlockTypeRegistry
 import ru.nsu.photoflow.core.pipeline.BlockState
 import ru.nsu.photoflow.core.pipeline.PipelineData
 import ru.nsu.photoflow.core.pipeline.PipelineSorter
