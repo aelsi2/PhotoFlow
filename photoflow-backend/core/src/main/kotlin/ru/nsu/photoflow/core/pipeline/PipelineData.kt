@@ -1,6 +1,7 @@
 package ru.nsu.photoflow.core.pipeline
 
 import kotlinx.serialization.Serializable
+import ru.nsu.photoflow.core.block_types.BlockTypeId
 import ru.nsu.photoflow.core.signature.ParamSchema
 
 /**
@@ -27,10 +28,15 @@ data class PipelineData(
     }
 
     /**
-     * Sorts the blocks in the pipeline graph topologically. Returns a list of [BlockWithInputs] where the block
+     * Sorts the blocks in the pipeline graph topologically. Returns a list of [BlockState] where the block
      * with the lowest index has no dependencies, and the block with the highest index has the greatest dependency depth.
      *
      * Throws [IllegalStateException] on errors.
      */
-    fun topoSort(): List<BlockWithInputs> = TopoSort(this).resultOrThrow()
+    fun topoSort(): List<BlockState> = TopoSort(this).resultOrThrow()
+
+    /**
+     * Collects the IDs of all block types used in this pipeline.
+     */
+    fun collectBlockTypes(): Set<BlockTypeId> = blocks.map { it.typeId }.toSet()
 }

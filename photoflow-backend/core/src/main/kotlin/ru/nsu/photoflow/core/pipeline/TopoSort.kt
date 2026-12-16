@@ -9,11 +9,11 @@ import kotlin.collections.set
  */
 class TopoSort(pipeline: PipelineData) {
     /**
-     * The resulting list of [BlockWithInputs] items where the block with the lowest index has no dependencies,
+     * The resulting list of [BlockState] items where the block with the lowest index has no dependencies,
      * and the block with the highest index has the greatest dependency depth.
      */
-    val result: List<BlockWithInputs>
-        field: MutableList<BlockWithInputs> = ArrayList()
+    val result: List<BlockState>
+        field: MutableList<BlockState> = ArrayList()
 
     /**
      * The list of errors encountered during sorting.
@@ -23,7 +23,7 @@ class TopoSort(pipeline: PipelineData) {
         field: MutableList<Error> = ArrayList()
 
     private val blocks: BlockSet = pipeline.blocks
-    private val resultByKey: MutableMap<UInt, BlockWithInputs> = HashMap()
+    private val resultByKey: MutableMap<UInt, BlockState> = HashMap()
     private val visitStates: MutableMap<UInt, VisitState?> = HashMap()
     private val connectionsByBlocks: Map<UInt, List<Connection>> = pipeline.connections.groupBy { it.toId }
 
@@ -36,7 +36,7 @@ class TopoSort(pipeline: PipelineData) {
     /**
      * Throws an [IllegalStateException] if [errors] is not empty.
      */
-    fun resultOrThrow(): List<BlockWithInputs> {
+    fun resultOrThrow(): List<BlockState> {
         if (errors.isEmpty()) {
             return result
         }
@@ -72,10 +72,10 @@ class TopoSort(pipeline: PipelineData) {
             }
         }
 
-        val inputs = HashMap<String, BlockWithInputs.Output>()
+        val inputs = HashMap<String, BlockState.Output>()
         for ((fromId, _, fromPort, toPort) in blockDeps) {
             val other = resultByKey[fromId] ?: continue
-            val output = BlockWithInputs.Output(other, fromPort)
+            val output = BlockState.Output(other, fromPort)
 
             if (inputs.putIfAbsent(toPort, output) != null) {
                 errors.add(Error.DuplicateInputs(blockId, toPort))
@@ -83,7 +83,7 @@ class TopoSort(pipeline: PipelineData) {
             }
         }
 
-        val blockState = BlockWithInputs(block, inputs)
+        val blockState = BlockState(block, inputs)
         resultByKey[blockId] = blockState
         result.addLast(blockState)
 
