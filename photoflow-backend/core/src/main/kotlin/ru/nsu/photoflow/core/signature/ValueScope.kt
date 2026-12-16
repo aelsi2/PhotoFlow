@@ -38,7 +38,7 @@ value class ValueScope(val blockIds: List<UInt> = listOf()) {
 
     companion object {
         /**
-         * Special scope all other scopes contain.
+         * Special scope contained by all other scopes.
          */
         val ANY = null
 
