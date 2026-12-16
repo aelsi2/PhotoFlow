@@ -9,7 +9,7 @@ import ru.nsu.photoflow.core.pipeline.TopoSort
 /**
  * Sorts the pipeline graph topologically and resolves all block signatures.
  *
- * The sorted blocks with signatures are stored in [blockStates].
+ * The sorted blocks with signatures are stored in [resolved].
  * Does not throw exceptions. Error objects are stored in [errors].
  */
 class PipelineResolver(pipeline: PipelineData, private val typeRegistry: BlockTypeRegistry) {
@@ -19,12 +19,12 @@ class PipelineResolver(pipeline: PipelineData, private val typeRegistry: BlockTy
      *
      * If there were no errors, all items have an associated [BlockSignature].
      */
-    val blockStates: List<BlockState>
+    val resolved: List<BlockState>
         field: MutableList<BlockState> = ArrayList()
 
     /**
      * The list of errors encountered during sorting and signature resolution.
-     * If there are errors, [blockStates] contains a best-effort result,
+     * If there are errors, [resolved] contains a best-effort result,
      * with possibly missing nodes, dependencies or block signatures.
      */
     val errors: List<Error>
@@ -36,7 +36,7 @@ class PipelineResolver(pipeline: PipelineData, private val typeRegistry: BlockTy
         val topoSort = TopoSort(pipeline)
         errors.addAll(topoSort.errors.map { Error.SortError(it.blockId, it) })
 
-        for (blockState in topoSort.result) {
+        for (blockState in topoSort.sorted) {
             val block = blockState.block
             val blockState = if (typeRegistry.isKnown(block.typeId)) {
                 blockState.let(::updateInputs).let {
@@ -48,7 +48,7 @@ class PipelineResolver(pipeline: PipelineData, private val typeRegistry: BlockTy
                 updateInputs(blockState)
             }
             resolvedStates[block.id] = blockState
-            blockStates.addLast(blockState)
+            resolved.addLast(blockState)
         }
     }
 

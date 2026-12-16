@@ -5,19 +5,19 @@ import kotlin.collections.set
 /**
  * Sorts the blocks in the pipeline graph topologically.
  *
- * The sorted blocks are stored in [result]. Does not throw exceptions. Error objects are stored in [errors].
+ * The sorted blocks are stored in [sorted]. Does not throw exceptions. Error objects are stored in [errors].
  */
 class TopoSort(pipeline: PipelineData) {
     /**
      * The resulting list of [BlockState] items where the block with the lowest index has no dependencies,
      * and the block with the highest index has the greatest dependency depth.
      */
-    val result: List<BlockState>
+    val sorted: List<BlockState>
         field: MutableList<BlockState> = ArrayList()
 
     /**
      * The list of errors encountered during sorting.
-     * If there are errors, [result] contains a best-effort result, with possibly missing nodes or dependencies.
+     * If there are errors, [sorted] contains a best-effort result, with possibly missing nodes or dependencies.
      */
     val errors: List<Error>
         field: MutableList<Error> = ArrayList()
@@ -38,7 +38,7 @@ class TopoSort(pipeline: PipelineData) {
      */
     fun resultOrThrow(): List<BlockState> {
         if (errors.isEmpty()) {
-            return result
+            return sorted
         }
         throw IllegalStateException("Pipeline has errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
     }
@@ -85,7 +85,7 @@ class TopoSort(pipeline: PipelineData) {
 
         val blockState = BlockState(block, inputs)
         resultByKey[blockId] = blockState
-        result.addLast(blockState)
+        sorted.addLast(blockState)
 
         if (hasBrokenDeps) {
             visitStates[blockId] = VisitState.FAILED
