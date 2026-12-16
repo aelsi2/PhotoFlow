@@ -3,6 +3,7 @@ package ru.nsu.photoflow.core.signature
 import ru.nsu.photoflow.core.block_types.BlockInputState
 import ru.nsu.photoflow.core.block_types.BlockTypeId
 import ru.nsu.photoflow.core.block_types.registry.BlockTypeRegistry
+import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.pipeline.BlockState
 import ru.nsu.photoflow.core.pipeline.PipelineData
 import ru.nsu.photoflow.core.pipeline.PipelineSorter
@@ -16,19 +17,16 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
     private val resolvedStates = HashMap<UInt, BlockState>()
 
     private val result by lazy {
-        for (blockState in sorted.blocks) {
-            val block = blockState.block
-            val blockState = if (typeRegistry.isKnown(block.typeId)) {
-                blockState.let(::updateInputs).let { blockState ->
-                    val inputState = getInputState(blockState)
-                    tryResolveSignature(blockState, inputState)
-                }
-            } else {
-                errors.addLast(Error.UnknownType(block.id, block.typeId))
-                updateInputs(blockState)
-            }
-            resolvedStates[block.id] = blockState
-            blocks.addLast(blockState)
+        for (oldBlockState in sorted.blocks) {
+            val newBlockState = oldBlockState
+                .let(::checkTypeKnown)
+                .let(::updateInputs)
+                .let(::tryResolveSignature)
+                .let(::useDefaultParams)
+                .let(::tryResolveSignature) // Re-calculate signature with default parameter values
+            // The second signature pass should not be necessary, but it protects against buggy blocks.
+            resolvedStates[newBlockState.block.id] = newBlockState
+            blocks.addLast(newBlockState)
         }
         Result(sorted.pipeline, blocks, errors)
     }
@@ -47,8 +45,34 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
         return blockState.copy(inputs = updatedInputs)
     }
 
-    private fun tryResolveSignature(blockState: BlockState, inputState: BlockInputState): BlockState {
+    private fun checkTypeKnown(blockState: BlockState): BlockState {
         val block = blockState.block
+        if (!typeRegistry.isKnown(block.typeId)) {
+            errors.addLast(Error.UnknownType(block.id, block.typeId))
+        }
+        return blockState
+    }
+
+    private fun useDefaultParams(blockState: BlockState): BlockState {
+        val block = blockState.block
+        val signature = blockState.signature ?: return blockState
+        val defaultValues = ParamValueSet()
+        for ((key, _, _, defaultValue) in signature.params) {
+            if (key !in blockState.block.params && defaultValue != null) {
+                defaultValues[key] = defaultValue
+            }
+        }
+        return blockState.copy(
+            block = block.copy(params = block.params + defaultValues)
+        )
+    }
+
+    private fun tryResolveSignature(blockState: BlockState): BlockState {
+        val block = blockState.block
+        if (!typeRegistry.isKnown(block.typeId)) {
+            return blockState
+        }
+        val inputState = getInputState(blockState)
         try {
             val signature = typeRegistry.resolve(block, block.params, inputState)
             val blockState = blockState.copy(signature = signature)
