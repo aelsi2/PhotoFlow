@@ -23,8 +23,11 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
                 .let(::updateInputs)
                 .let(::tryResolveSignature)
                 .let(::useDefaultParams)
-                .let(::tryResolveSignature) // Re-calculate signature with default parameter values
-            // The second signature pass should not be necessary, but it protects against buggy blocks.
+                .let {
+                    // Re-calculate signature with default parameter values
+                    // This should not be necessary, but it protects against buggy blocks.
+                    if (it.signature != null) tryResolveSignature(it) else it
+                }
             resolvedStates[newBlockState.block.id] = newBlockState
             blocks.addLast(newBlockState)
         }
