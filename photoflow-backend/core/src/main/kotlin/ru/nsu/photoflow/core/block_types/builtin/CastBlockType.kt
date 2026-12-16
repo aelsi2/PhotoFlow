@@ -60,7 +60,7 @@ class CastBlockType : BlockType {
         private val CHOICE_ENUM = EnumType(ENUM_TO_TYPE.keys.map { EnumVariantInfo.from(it) })
 
         private fun getPattern(param: ParamValue?): ArtifactPattern {
-            return ENUM_TO_TYPE[param as EnumValue]?.let(FileType::Builtin) ?: AnyFile
+            return ENUM_TO_TYPE[param as? EnumValue]?.let(FileType::Builtin) ?: AnyFile
         }
     }
 }
