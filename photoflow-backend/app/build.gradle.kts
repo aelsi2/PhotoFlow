@@ -13,6 +13,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core"))
     // Ktor
     implementation(platform(libs.ktor.bom))
     implementation(platform(libs.netty.bom))
