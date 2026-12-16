@@ -19,6 +19,7 @@ data class InputConstraint(
     fun accepts(outputType: OutputType): Boolean {
         return pattern.isSuper(outputType.pattern) &&
                 outputType.tags.containsAll(requiredTags) &&
-                outputType.tags.none { prohibitedTags.contains(it) }
+                outputType.tags.none { prohibitedTags.contains(it) } &&
+                outputType.scope.contains(scope)
     }
 }
