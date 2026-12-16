@@ -12,13 +12,14 @@ import {
 } from "@/_generated/api";
 import { zGetPipelineByIdResponse } from "@/_generated/api/zod.gen";
 
+import { AppButtonLink } from "./components/app-button-link";
 import { InlineEdit } from "./components/inline-edit";
 
-const pipelinesRouteApi = getRouteApi("/pipelines/$pipelineId");
+const pipelineDetailsRouteApi = getRouteApi("/pipelines/$pipelineId");
 
 export const PipelineDetailsPage = () => {
   const queryClient = useQueryClient();
-  const params = pipelinesRouteApi.useParams();
+  const params = pipelineDetailsRouteApi.useParams();
   const pipelineQuery = useGetPipelineByIdSuspenseQuery({
     request: {
       path: { id: params.pipelineId },
@@ -44,12 +45,6 @@ export const PipelineDetailsPage = () => {
     },
   });
 
-  const pipelineIdLabel = (
-    <Text c="dimmed" inherit span>
-      #{pipelineQuery.data.id}
-    </Text>
-  );
-
   return (
     <InlineEdit
       initialValue={pipelineQuery.data.name}
@@ -64,18 +59,29 @@ export const PipelineDetailsPage = () => {
       }
       onCancel={() => changeEditing.close()}
     >
-      <Group gap="xs">
-        <Title order={2}>
-          {pipelineQuery.data.name} {pipelineIdLabel}
-        </Title>
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          aria-label="Edit pipeline name"
-          onClick={() => changeEditing.open()}
+      <Group justify="space-between">
+        <Group gap="xs">
+          <Title order={2}>
+            {pipelineQuery.data.name}{" "}
+            <Text c="dimmed" inherit span>
+              #{pipelineQuery.data.id}
+            </Text>
+          </Title>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            aria-label="Edit pipeline name"
+            onClick={() => changeEditing.open()}
+          >
+            <Pencil size={18} />
+          </ActionIcon>
+        </Group>
+        <AppButtonLink
+          to="/pipelines/$pipelineId/editor"
+          params={{ pipelineId: pipelineQuery.data.id }}
         >
-          <Pencil size={18} />
-        </ActionIcon>
+          Open in editor
+        </AppButtonLink>
       </Group>
     </InlineEdit>
   );

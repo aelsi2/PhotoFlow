@@ -74,5 +74,4 @@ export const InlineEdit = ({
   isEditing,
   children,
   ...props
-}: InlineEditProps) =>
-  isEditing ? <EditForm {...props} /> : children;
+}: InlineEditProps) => (isEditing ? <EditForm {...props} /> : children);
