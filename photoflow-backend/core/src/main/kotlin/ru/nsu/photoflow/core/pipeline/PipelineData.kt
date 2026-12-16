@@ -25,4 +25,12 @@ data class PipelineData(
             "Pipeline parameters cannot be bindable"
         }
     }
+
+    /**
+     * Sorts the blocks in the pipeline graph topologically. Returns a list of [BlockWithInputs] where the block
+     * with the lowest index has no dependencies, and the block with the highest index has the greatest dependency depth.
+     *
+     * Throws [IllegalStateException] on errors.
+     */
+    fun topoSort(): List<BlockWithInputs> = TopoSort(this).resultOrThrow()
 }
