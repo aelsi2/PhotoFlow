@@ -8,14 +8,13 @@ import kotlinx.serialization.Serializable
 @Serializable
 @JvmInline
 value class ParamValueSet(private val map: MutableMap<String, ParamValue>) : MutableMap<String, ParamValue> by map {
-    constructor(map: Map<String, ParamValue>) : this(HashMap<String, ParamValue>(map))
     constructor(vararg pairs: Pair<String, ParamValue>) : this(HashMap<String, ParamValue>().apply {
         putAll(pairs)
     })
 
     constructor() : this(HashMap())
 
-    operator fun plus(map: Map<String, ParamValue>) = ParamValueSet(this.map + map)
+    operator fun plus(map: Map<String, ParamValue>) = ParamValueSet(HashMap(this.map + map))
 
     /**
      * Finds all parameters with [ParamBinding] values, and tries to
