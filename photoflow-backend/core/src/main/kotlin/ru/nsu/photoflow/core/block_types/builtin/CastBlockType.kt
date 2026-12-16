@@ -9,6 +9,7 @@ import ru.nsu.photoflow.core.block_types.BlockType
 import ru.nsu.photoflow.core.parameters.EnumType
 import ru.nsu.photoflow.core.parameters.EnumValue
 import ru.nsu.photoflow.core.parameters.EnumVariantInfo
+import ru.nsu.photoflow.core.parameters.ParamBinding
 import ru.nsu.photoflow.core.parameters.ParamValue
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.signature.*
@@ -60,6 +61,9 @@ class CastBlockType : BlockType {
         private val CHOICE_ENUM = EnumType(ENUM_TO_TYPE.keys.map { EnumVariantInfo.from(it) })
 
         private fun getPattern(param: ParamValue?): ArtifactPattern {
+            if (param is ParamBinding) {
+                return AnyFile
+            }
             return FileType.Builtin(ENUM_TO_TYPE[param as? EnumValue] ?: ENUM_TO_TYPE[DEFAULT_CHOICE]!!)
         }
     }
