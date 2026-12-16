@@ -47,7 +47,7 @@ class CastBlockType : BlockType {
                 key = "type",
                 label = "Type",
                 type = CHOICE_ENUM,
-                defaultValue = ENUM_TO_TYPE.keys.first(),
+                defaultValue = DEFAULT_CHOICE,
                 bindable = true,
             )
         )
@@ -56,11 +56,11 @@ class CastBlockType : BlockType {
     companion object {
         private val ENUM_TO_TYPE: Map<EnumValue, BuiltinType> =
             BuiltinType.entries.associateBy { EnumValue(it.suffixes.first()) }
-
+        private val DEFAULT_CHOICE = ENUM_TO_TYPE.keys.first()
         private val CHOICE_ENUM = EnumType(ENUM_TO_TYPE.keys.map { EnumVariantInfo.from(it) })
 
         private fun getPattern(param: ParamValue?): ArtifactPattern {
-            return ENUM_TO_TYPE[param as? EnumValue]?.let(FileType::Builtin) ?: AnyFile
+            return FileType.Builtin(ENUM_TO_TYPE[param as? EnumValue] ?: ENUM_TO_TYPE[DEFAULT_CHOICE]!!)
         }
     }
 }
