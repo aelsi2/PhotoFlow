@@ -53,13 +53,17 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
         val signature = blockState.signature ?: return
         val block = blockState.block
         val paramSet = blockState.block.params
-        for ((paramKey, _, paramType, defaultValue) in signature.params) {
+        for ((paramKey, _, paramType, defaultValue, bindable) in signature.params) {
             val paramValue = paramSet[paramKey] ?: defaultValue
             if (paramValue == null) {
                 errors.addLast(Error.MissingParameter(block.id, paramKey))
                 continue
             }
             if (paramValue is ParamBinding) {
+                if (!bindable) {
+                    errors.addLast(Error.UnbindableParameterBound(block.id, paramKey))
+                    continue
+                }
                 val pipelineParam = resolved.pipeline.params.byKey[paramValue.targetKey]
                 if (pipelineParam == null) {
                     errors.addLast(Error.InvalidBinding(block.id, paramKey))
@@ -176,6 +180,12 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
         data class InvalidBinding(override val blockId: UInt, val key: String) : Error {
             override fun toString(): String {
                 return "Block $blockId has an invalid binding in parameter $key"
+            }
+        }
+
+        data class UnbindableParameterBound(override val blockId: UInt, val key: String) : Error {
+            override fun toString(): String {
+                return "Block $blockId has an unbindable parameter bound: $key"
             }
         }
 
