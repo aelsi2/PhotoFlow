@@ -11,8 +11,8 @@ repositories {
 
 dependencies {
     implementation(project(":core"))
-    testImplementation(kotlin("test"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    testImplementation(kotlin("test"))
 }
 
 kotlin {

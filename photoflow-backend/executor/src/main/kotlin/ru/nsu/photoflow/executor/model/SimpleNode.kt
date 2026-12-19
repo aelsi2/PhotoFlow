@@ -1,9 +1,9 @@
-package ru.nsu.photoflow.execution.model
+package ru.nsu.photoflow.executor.model
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
-import ru.nsu.photoflow.execution.ExecutionContext
+import ru.nsu.photoflow.executor.ExecutionContext
 
 abstract class SimpleNode : ExecutionNode {
     /**

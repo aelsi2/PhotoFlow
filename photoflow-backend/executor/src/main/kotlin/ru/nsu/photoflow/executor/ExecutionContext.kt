@@ -1,4 +1,4 @@
-package ru.nsu.photoflow.execution
+package ru.nsu.photoflow.executor
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

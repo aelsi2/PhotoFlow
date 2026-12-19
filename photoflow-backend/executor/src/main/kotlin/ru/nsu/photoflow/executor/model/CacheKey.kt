@@ -1,4 +1,4 @@
-package ru.nsu.photoflow.execution.model
+package ru.nsu.photoflow.executor.model
 
 data class CacheKey(
     private val nodeId: UInt,

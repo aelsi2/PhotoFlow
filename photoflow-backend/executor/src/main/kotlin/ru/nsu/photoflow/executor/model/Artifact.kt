@@ -1,4 +1,4 @@
-package ru.nsu.photoflow.execution.model
+package ru.nsu.photoflow.executor.model
 
 import ru.nsu.photoflow.core.artifact_types.ArtifactType
 import ru.nsu.photoflow.core.artifact_types.FileType

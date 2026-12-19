@@ -1,4 +1,4 @@
-package ru.nsu.photoflow.execution.model
+package ru.nsu.photoflow.executor.model
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
