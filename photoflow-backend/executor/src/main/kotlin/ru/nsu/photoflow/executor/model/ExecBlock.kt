@@ -4,8 +4,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import ru.nsu.photoflow.core.runs.events.LogSeverity
 import ru.nsu.photoflow.executor.BlockContext
 import ru.nsu.photoflow.executor.block_types.ExecAction
+import java.io.PrintWriter
+import java.io.StringWriter
+
 
 /**
  * A single block in the execution model.
@@ -60,6 +64,13 @@ class ExecBlock(
         } catch (depError: DependencyException) {
             throw depError
         } catch (error: Throwable) {
+            val writer = StringWriter()
+            PrintWriter(writer).use { pw ->
+                error.printStackTrace(pw)
+            }
+            for (line in writer.toString().lineSequence()) {
+                context.logger.log(LogSeverity.ERROR, line)
+            }
             context.statusTracker.onError()
             throw DependencyException(context.blockId, error)
         }
