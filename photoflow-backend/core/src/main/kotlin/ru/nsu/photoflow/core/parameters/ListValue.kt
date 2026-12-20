@@ -9,11 +9,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("list")
 data class ListType(val elementType: PrimitiveType) : ParamType {
-    override fun isSuper(other: ParamType): Boolean {
+    override fun sup(other: ParamType): Boolean {
         if (other !is ListType) {
             return false
         }
-        return elementType.isSuper(other.elementType)
+        return elementType sup other.elementType
     }
 
     override fun match(value: ParamValue): Boolean {

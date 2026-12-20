@@ -15,7 +15,9 @@ data class EnumType(val variants: KeyedList<String, EnumVariantInfo>) : Primitiv
     constructor(vararg variants: EnumVariantInfo) : this(variants.toList())
     constructor() : this(KeyedList<String, EnumVariantInfo>())
 
-    override fun isSuper(other: ParamType): Boolean = when (other) {
+    fun get(key: CharSequence): EnumValue? = if (key in variants.byKey) EnumValue(key.toString()) else null
+
+    override fun sup(other: ParamType): Boolean = when (other) {
         is EnumType -> other.variants.all { otherVariant -> variants.byKey.containsKey(otherVariant.key) }
         else -> false
     }

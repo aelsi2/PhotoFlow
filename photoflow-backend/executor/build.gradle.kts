@@ -12,6 +12,7 @@ repositories {
 dependencies {
     implementation(project(":core"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("org.apache.groovy:groovy:6.0.1")
     testImplementation(kotlin("test"))
 }
 

@@ -7,7 +7,7 @@ import ru.nsu.photoflow.core.block_types.BlockType
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.signature.*
 
-class SplitBlockType : BlockType {
+object SplitBlockType : BlockType {
     override fun getSignature(
         blockId: UInt,
         params: ParamValueSet,

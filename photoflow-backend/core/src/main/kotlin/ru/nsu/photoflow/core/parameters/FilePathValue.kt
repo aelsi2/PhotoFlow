@@ -11,7 +11,7 @@ import ru.nsu.photoflow.core.artifact_types.FileType
 @Serializable
 @SerialName("filePath")
 data class FilePathType(val filter: List<FileType>?) : PrimitiveType {
-    override fun isSuper(other: ParamType): Boolean {
+    override fun sup(other: ParamType): Boolean {
         if (other is FilePathType) {
             if (filter == null) {
                 return true
@@ -19,7 +19,7 @@ data class FilePathType(val filter: List<FileType>?) : PrimitiveType {
             if (other.filter == null) {
                 return false
             }
-            return other.filter.all { otherType -> filter.any { it.isSuper(otherType) } }
+            return other.filter.all { otherType -> filter.any { it sup otherType } }
         }
         return false
     }

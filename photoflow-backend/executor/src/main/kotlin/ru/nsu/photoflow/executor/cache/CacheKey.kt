@@ -1,0 +1,150 @@
+package ru.nsu.photoflow.executor.cache
+
+import ru.nsu.photoflow.core.parameters.BoolValue
+import ru.nsu.photoflow.core.parameters.EnumValue
+import ru.nsu.photoflow.core.parameters.FilePathValue
+import ru.nsu.photoflow.core.parameters.ListValue
+import ru.nsu.photoflow.core.parameters.NumberValue
+import ru.nsu.photoflow.core.parameters.ParamValue
+import ru.nsu.photoflow.core.parameters.ParamValueSet
+import ru.nsu.photoflow.core.parameters.StringValue
+import ru.nsu.photoflow.executor.model.Artifact
+import java.io.OutputStream
+import java.nio.file.Path
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import kotlin.io.path.inputStream
+
+data class CacheKey(val sha256: ByteArray) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+
+        other as CacheKey
+
+        if (!sha256.contentEquals(other.sha256)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return sha256.contentHashCode()
+    }
+
+    fun toHex(): String = sha256.toHexString()
+
+    companion object {
+        private const val FILE_MAGIC: Int = 0xDEAD
+        private const val SEQ_MAGIC: Int = 0xBEEF
+        private const val OUT_MAGIC: Int = 0xDEEF
+
+        private fun makeDigest() = MessageDigest.getInstance("SHA-256")
+
+        fun fromFile(path: Path): CacheKey {
+            val digest = makeDigest()
+            digest.updateInt(FILE_MAGIC)
+            DigestInputStream(path.inputStream(), digest).use { dis ->
+                dis.transferTo(OutputStream.nullOutputStream())
+            }
+            return CacheKey(digest.digest())
+        }
+
+        fun fromSequence(artifacts: List<Artifact>): CacheKey {
+            val digest = makeDigest()
+            digest.updateInt(SEQ_MAGIC)
+            for (artifact in artifacts) {
+                digest.update(artifact.cacheKey.sha256)
+            }
+            return CacheKey(digest.digest())
+        }
+
+        fun forOutput(
+            outputKey: String,
+            blockId: UInt,
+            params: ParamValueSet,
+            inputs: Map<String, CacheKey>
+        ): CacheKey {
+            val digest = makeDigest()
+
+            digest.updateInt(OUT_MAGIC)
+            digest.updateInt(blockId.toInt())
+            digest.updateString(outputKey)
+
+            digest.updateInt(params.size)
+            for ((key, value) in params.entries.sortedBy { it.key }) {
+                digest.updateString(key)
+                digest.updateParam(value)
+            }
+
+            digest.updateInt(inputs.size)
+            for ((portKey, inputKey) in inputs.entries.sortedBy { it.key }) {
+                digest.updateString(portKey)
+                digest.update(inputKey.sha256)
+            }
+
+            return CacheKey(digest.digest())
+        }
+
+        private fun MessageDigest.updateInt(value: Int) {
+            update(
+                byteArrayOf(
+                    value.toByte(),
+                    (value ushr 8).toByte(),
+                    (value ushr 16).toByte(),
+                    (value ushr 24).toByte(),
+                )
+            )
+        }
+
+        private fun MessageDigest.updateDouble(value: Double) {
+            val rawBits = value.toRawBits()
+            updateInt(rawBits.toInt())
+            updateInt((rawBits ushr 32).toInt())
+        }
+
+        private fun MessageDigest.updateString(value: String) {
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            updateInt(bytes.size)
+            update(bytes)
+        }
+
+        private fun MessageDigest.updateParam(param: ParamValue) {
+            when (param) {
+                is ListValue -> {
+                    updateInt(1)
+                    updateInt(param.value.size)
+                    for (element in param.value) {
+                        updateParam(element)
+                    }
+                }
+
+                is BoolValue -> {
+                    updateInt(2)
+                    updateInt(if (param.value) 1 else 0)
+                }
+
+                is EnumValue -> {
+                    updateInt(3)
+                    updateString(param.value)
+                }
+
+                is FilePathValue -> {
+                    updateInt(4)
+                    updateString(param.value)
+                }
+
+                is NumberValue -> {
+                    updateInt(5)
+                    updateDouble(param.value)
+                }
+
+                is StringValue -> {
+                    updateInt(6)
+                    updateString(param.value)
+                }
+
+                else -> updateInt(7)
+            }
+        }
+    }
+}

@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("string")
 data class StringType(val allowEmpty: Boolean) : PrimitiveType {
-    override fun isSuper(other: ParamType): Boolean = other is StringType && (allowEmpty || !other.allowEmpty)
+    override fun sup(other: ParamType): Boolean = other is StringType && (allowEmpty || !other.allowEmpty)
     override fun match(value: ParamValue): Boolean = value is StringValue && (allowEmpty || value.value.isNotEmpty())
 
     companion object {

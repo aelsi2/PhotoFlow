@@ -1,0 +1,58 @@
+package ru.nsu.photoflow.executor.block_types
+
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
+import ru.nsu.photoflow.core.block_types.BlockType
+import ru.nsu.photoflow.core.block_types.GroovyBlockType
+import ru.nsu.photoflow.core.block_types.groovy.BlockScriptHost
+import ru.nsu.photoflow.core.block_types.groovy.BlockScriptHost.Companion.run
+import ru.nsu.photoflow.core.block_types.groovy.EmptyClosure
+import ru.nsu.photoflow.core.pipeline.BlockState
+import ru.nsu.photoflow.executor.BlockContext
+import ru.nsu.photoflow.executor.block_types.groovy.BlockRunBuilder
+import ru.nsu.photoflow.executor.cache.CacheKey
+import ru.nsu.photoflow.executor.model.Artifact
+
+class GroovyExecBlockType(private val compiledScript: BlockScriptHost.CompiledScript) :
+    BlockType by GroovyBlockType(compiledScript), ExecBlockType {
+
+    override fun getAction(blockState: BlockState): ExecAction = GroovyExecAction(blockState, compiledScript)
+
+    private class GroovyExecAction(
+        private val blockState: BlockState,
+        private val compiledScript: BlockScriptHost.CompiledScript
+    ) : SimpleAction(requireNotNull(blockState.signature)) {
+
+        override suspend fun runSingle(
+            inputs: Map<String, Artifact>, context: BlockContext, instanceId: Int
+        ): Map<String, Artifact> {
+            val scriptHost = compiledScript.run()
+
+            val outputKeys = signature.outputs.byKey.mapValues { (key, _) ->
+                CacheKey.forOutput(
+                    key,
+                    context.blockId,
+                    blockState.block.params,
+                    inputs.mapValues { (_, value) -> value.cacheKey }
+                )
+            }
+
+            return context.cacheManager.getOrPutAll(outputKeys) {
+                context.statusTracker.onQueued()
+                withContext(context.processDispatcher) {
+                    context.statusTracker.onStarted()
+                    val groovyContext = BlockRunBuilder(
+                        context = context,
+                        blockState = blockState,
+                        inputs = inputs,
+                        cacheOutputBuilder = this@getOrPutAll
+                    )
+                    runInterruptible {
+                        groovyContext.apply(scriptHost.runClosure ?: EmptyClosure)
+                    }
+                    context.statusTracker.onFinished()
+                }
+            }
+        }
+    }
+}

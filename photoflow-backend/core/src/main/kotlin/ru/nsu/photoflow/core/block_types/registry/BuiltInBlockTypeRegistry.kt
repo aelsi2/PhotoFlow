@@ -12,9 +12,9 @@ import ru.nsu.photoflow.core.block_types.builtin.SplitBlockType
  * A registry of built-in block types.
  */
 object BuiltInBlockTypeRegistry : BlockTypeRegistry by MapBlockTypeRegistry(
-    BlockTypeId.Builtin(BuiltinBlockTypeId.SPLIT) to SplitBlockType(),
-    BlockTypeId.Builtin(BuiltinBlockTypeId.COLLECT) to CollectBlockType(),
-    BlockTypeId.Builtin(BuiltinBlockTypeId.IMPORT) to ImportBlockType(),
-    BlockTypeId.Builtin(BuiltinBlockTypeId.EXPORT) to ExportBlockType(),
-    BlockTypeId.Builtin(BuiltinBlockTypeId.CAST) to CastBlockType(),
+    BlockTypeId.Builtin(BuiltinBlockTypeId.SPLIT) to SplitBlockType,
+    BlockTypeId.Builtin(BuiltinBlockTypeId.COLLECT) to CollectBlockType,
+    BlockTypeId.Builtin(BuiltinBlockTypeId.IMPORT) to ImportBlockType,
+    BlockTypeId.Builtin(BuiltinBlockTypeId.EXPORT) to ExportBlockType,
+    BlockTypeId.Builtin(BuiltinBlockTypeId.CAST) to CastBlockType,
 )

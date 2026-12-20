@@ -21,3 +21,4 @@ rootProject.name = "photoflow-backend"
 include(":app")
 include(":core")
 include(":executor")
+include("scheduler")

@@ -12,9 +12,9 @@ data class UnionType(val types: Set<ArtifactType>) : ArtifactPattern {
     constructor(vararg types: ArtifactType) : this(types.toSet())
     constructor() : this(setOf())
 
-    override fun isSuper(type: ArtifactPattern): Boolean = when (type) {
-        is UnionType -> type.types.all { otherType -> types.any { it.isSuper(otherType) } }
-        else -> types.any { it.isSuper(type) }
+    override fun sup(other: ArtifactPattern): Boolean = when (other) {
+        is UnionType -> other.types.all { otherType -> types.any { it sup otherType } }
+        else -> types.any { it sup other }
     }
 
     override fun or(other: ArtifactPattern): ArtifactPattern = when (other) {
