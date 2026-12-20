@@ -1,16 +1,20 @@
-import { AppShell, Text } from "@mantine/core";
-import { NavLink, type NavLinkProps } from "@mantine/core";
-import { createLink } from "@tanstack/react-router";
+import { NavLink, AppShell, Text, type NavLinkProps } from "@mantine/core";
+import { createLink, type LinkComponent } from "@tanstack/react-router";
 import { DiagramFlowHorizontal } from "lucide-react";
-import { forwardRef } from "react";
 
-const MantineNavLinkComponent = forwardRef<HTMLAnchorElement, NavLinkProps>(
-  (props, ref) => {
-    return <NavLink ref={ref} {...props} />;
-  },
+interface MantineNavLinkProps extends Omit<NavLinkProps, "href"> {
+  ref?: React.Ref<HTMLAnchorElement>;
+}
+
+const MantineNavLinkComponent = (props: MantineNavLinkProps) => (
+  <NavLink component="a" {...props} />
 );
 
-const AppNavLink = createLink(MantineNavLinkComponent);
+const CreatedNavLinkComponent = createLink(MantineNavLinkComponent);
+
+const AppNavLink: LinkComponent<typeof MantineNavLinkComponent> = (props) => (
+  <CreatedNavLinkComponent preload="intent" {...props} />
+);
 
 export const SidebarContent = () => (
   <>

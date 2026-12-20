@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { PipelineDetailsPage } from "@/pages/pipeline-details";
-
 export const Route = createFileRoute("/pipelines/$pipelineId")({
   params: {
     parse: (rawParams) => ({
@@ -16,5 +14,4 @@ export const Route = createFileRoute("/pipelines/$pipelineId")({
       pipelineId: String(params.pipelineId),
     }),
   },
-  component: PipelineDetailsPage,
 });

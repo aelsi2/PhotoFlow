@@ -1,37 +1,38 @@
-import { ActionIcon, Button, Group, Text, TextInput, Title } from "@mantine/core";
+import { ActionIcon, Group, Text, Title } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { CornerDownLeft, Pencil } from "lucide-react";
-import { useState } from "react";
+import { Pencil } from "lucide-react";
 
 import {
   getPipelineByIdQueryKey,
   getPipelinesQueryKey,
   useGetPipelineByIdSuspenseQuery,
   usePutPipelineByIdMutation,
-  type SavePipelineData,
 } from "@/_generated/api";
 import { zGetPipelineByIdResponse } from "@/_generated/api/zod.gen";
 
-const pipelinesRouteApi = getRouteApi("/pipelines/$pipelineId");
+import { AppButtonLink } from "./components/app-button-link";
+import { InlineEdit } from "./components/inline-edit";
+
+const pipelineDetailsRouteApi = getRouteApi("/pipelines/$pipelineId");
 
 export const PipelineDetailsPage = () => {
   const queryClient = useQueryClient();
-  const params = pipelinesRouteApi.useParams();
+  const params = pipelineDetailsRouteApi.useParams();
   const pipelineQuery = useGetPipelineByIdSuspenseQuery({
     request: {
-      path: {
-        id: params.pipelineId,
-      },
+      path: { id: params.pipelineId },
     },
     params: {
       select: (data) => zGetPipelineByIdResponse.parse(data.data),
     },
   });
+  const [isEditing, changeEditing] = useDisclosure(false);
   const savePipelineMutation = usePutPipelineByIdMutation({
     params: {
       onSuccess: () => {
-        setEditedPipelineData(null);
+        changeEditing.close();
         return Promise.all([
           queryClient.invalidateQueries({
             queryKey: [getPipelineByIdQueryKey],
@@ -43,85 +44,45 @@ export const PipelineDetailsPage = () => {
       },
     },
   });
-  const [editedPipelineData, setEditedPipelineData] = useState<
-    SavePipelineData["body"] | null
-  >(null);
-
-  const pipelineIdLabel = (
-    <Text c="dimmed" inherit span>
-      #{pipelineQuery.data.id}
-    </Text>
-  );
-
-  if (editedPipelineData === null) {
-    return (
-      <Group gap="xs">
-        <Title order={2}>
-          {pipelineQuery.data.name} {pipelineIdLabel}
-        </Title>
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          aria-label="Edit pipeline name"
-          onClick={() =>
-            setEditedPipelineData({ name: pipelineQuery.data.name })
-          }
-        >
-          <Pencil size={18} />
-        </ActionIcon>
-      </Group>
-    );
-  }
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
+    <InlineEdit
+      initialValue={pipelineQuery.data.name}
+      placeholder="Pipeline name"
+      isEditing={isEditing}
+      isSaving={savePipelineMutation.isPending}
+      onSave={(value) =>
         savePipelineMutation.mutate({
           path: { id: pipelineQuery.data.id },
-          body: editedPipelineData,
-        });
-      }}
+          body: { name: value },
+        })
+      }
+      onCancel={() => changeEditing.close()}
     >
-      <Group gap="xs">
-        <TextInput
-          value={editedPipelineData.name}
-          placeholder="Pipeline name"
-          flex={1}
-          autoFocus
-          disabled={savePipelineMutation.isPending}
-          onChange={(event) =>
-            setEditedPipelineData({
-              ...editedPipelineData,
-              name: event.target.value,
-            })
-          }
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              setEditedPipelineData(null);
-            }
-          }}
-        />
-        <Button
-          type="submit"
-          color="green"
-          rightSection={<CornerDownLeft size={20}/>}
-          aria-label="Save pipeline name"
-          disabled={!editedPipelineData.name.trim()}
-          loading={savePipelineMutation.isPending}
+      <Group justify="space-between">
+        <Group gap="xs">
+          <Title order={2}>
+            {pipelineQuery.data.name}{" "}
+            <Text c="dimmed" inherit span>
+              #{pipelineQuery.data.id}
+            </Text>
+          </Title>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            aria-label="Edit pipeline name"
+            onClick={() => changeEditing.open()}
+          >
+            <Pencil size={18} />
+          </ActionIcon>
+        </Group>
+        <AppButtonLink
+          to="/pipelines/$pipelineId/editor"
+          params={{ pipelineId: pipelineQuery.data.id }}
         >
-          Save
-        </Button>
-        <Button
-          variant="light"
-          color="gray"
-          aria-label="Cancel editing"
-          disabled={savePipelineMutation.isPending}
-          onClick={() => setEditedPipelineData(null)}
-        >
-          Cancel
-        </Button>
+          Open in editor
+        </AppButtonLink>
       </Group>
-    </form>
+    </InlineEdit>
   );
 };
