@@ -29,23 +29,33 @@ class BlockScriptHost private constructor() {
         val Types = GroovyTypesNamespace
 
         fun blockType(closure: Closure<*>) {
-            current().blockMetaClosure = closure
+            val current = current()
+            check(current.blockMetaClosure == null) { "Duplicate 'blockType' section" }
+            current.blockMetaClosure = closure
         }
 
         fun params(closure: Closure<*>) {
-            current().paramsClosure = closure
+            val current = current()
+            check(current.paramsClosure == null) { "Duplicate 'params' section" }
+            current.paramsClosure = closure
         }
 
         fun inputs(closure: Closure<*>) {
-            current().inputsClosure = closure
+            val current = current()
+            check(current.inputsClosure == null) { "Duplicate 'inputs' section" }
+            current.inputsClosure = closure
         }
 
         fun outputs(closure: Closure<*>) {
-            current().outputsClosure = closure
+            val current = current()
+            check(current.outputsClosure == null) { "Duplicate 'outputs' section" }
+            current.outputsClosure = closure
         }
 
         fun run(closure: Closure<*>) {
-            current().runClosure = closure
+            val current = current()
+            check(current.runClosure == null) { "Duplicate 'run' section" }
+            current.runClosure = closure
         }
 
         fun choice(closure: Closure<*>): EnumType {
