@@ -2,6 +2,8 @@ package ru.nsu.photoflow.executor
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.supervisorScope
 import org.apache.commons.cli.ParseException
 import ru.nsu.photoflow.core.block_types.BlockTypeId
 import ru.nsu.photoflow.core.block_types.groovy.BlockScriptHost
@@ -17,9 +19,8 @@ import ru.nsu.photoflow.executor.block_types.registry.MapExecBlockTypeRegistry
 import ru.nsu.photoflow.executor.events.PrintStreamEventReporter
 import ru.nsu.photoflow.executor.events.RunEventExecLogger
 import ru.nsu.photoflow.executor.model.ExecPipeline
-import java.io.IOException
+import ru.nsu.photoflow.scheduler.ipc.ExecutorServer
 import kotlin.io.path.readText
-import kotlin.let
 import kotlin.system.exitProcess
 
 suspend fun main(args: Array<String>) {
@@ -30,7 +31,8 @@ suspend fun main(args: Array<String>) {
             exitProcess(0)
         }
         if (args.isIpc) {
-            runIpc(args)
+            val exitCode = runIpc(args)
+            exitProcess(exitCode)
         } else {
             val exitCode = runSingle(args)
             exitProcess(exitCode)
@@ -43,17 +45,38 @@ suspend fun main(args: Array<String>) {
         System.err.println(cliError.message)
         CommandLineArgs.printHelp()
         exitProcess(1)
-    } catch (ioError: IOException) {
-        System.err.println("Error while reading file:\n${ioError.message}")
-        exitProcess(1)
     } catch (error: Throwable) {
         System.err.println("Error:\n${error.message}")
         exitProcess(1)
     }
 }
 
-private fun runIpc(args: CommandLineArgs) {
-    TODO()
+private suspend fun runIpc(args: CommandLineArgs): Int {
+    val inStream = System.`in`
+    val outStream = System.out
+    System.setOut(System.err)
+
+    val processDispatcher = Dispatchers.IO.limitedParallelism(args.nJobs)
+
+    try {
+        supervisorScope {
+            try {
+                val runManager = RunManager(this@supervisorScope, processDispatcher)
+                ExecutorServer(inStream, outStream, runManager).use {
+                    it.run()
+                }
+            }
+            finally {
+                coroutineContext.cancelChildren()
+            }
+        }
+    } catch (_: CancellationException) {
+        return 0
+    } catch (error: Throwable) {
+        System.err.println("Error:\n${error.message}")
+        return 1
+    }
+    return 0
 }
 
 private suspend fun runSingle(args: CommandLineArgs): Int {
@@ -61,6 +84,11 @@ private suspend fun runSingle(args: CommandLineArgs): Int {
     val eventReporter = PrintStreamEventReporter(System.out)
     val pipelineLogger = RunEventExecLogger(eventReporter, runId)
     val execPipeline: ExecPipeline = try {
+        val blocks = args.blocks.entries.associate { (id, path) ->
+            val sourceCode = path.readText(Charsets.UTF_8)
+            val script = BlockScriptHost.compile(sourceCode)
+            BlockTypeId.User(id) as BlockTypeId to GroovyExecBlockType(script) as ExecBlockType
+        }
         val params = args.params
             ?.readText(Charsets.UTF_8)
             ?.let { ModelSerializer.FILE.decodeFromString<ParamValueSet>(it) }
@@ -68,11 +96,6 @@ private suspend fun runSingle(args: CommandLineArgs): Int {
         val pipeline = args.pipeline!!
             .readText(Charsets.UTF_8)
             .let { ModelSerializer.FILE.decodeFromString<PipelineFile>(it) }
-        val blocks = args.blocks.entries.associate { (id, path) ->
-            val sourceCode = path.readText(Charsets.UTF_8)
-            val script = BlockScriptHost.compile(sourceCode)
-            BlockTypeId.User(id) as BlockTypeId to GroovyExecBlockType(script) as ExecBlockType
-        }
         val userTypeRegistry = MapExecBlockTypeRegistry(blocks)
         val processDispatcher = Dispatchers.IO.limitedParallelism(args.nJobs)
         val builder = ExecPipelineBuilder(eventReporter, processDispatcher)
@@ -85,7 +108,7 @@ private suspend fun runSingle(args: CommandLineArgs): Int {
     try {
         execPipeline.run()
     } catch (_: CancellationException) {
-        return 1
+        return 0
     } catch (_: Throwable) {
         // Error should already be logged by the pipeline
         return 1
