@@ -28,7 +28,9 @@ class PrintStreamEventReporter(private val stream: PrintStream) : RunEventReport
                 val blockId = event.blockId
                 val instanceId = event.blockInstanceId
                 val message = event.message
-                stream.println("$dateTime\t$severity\t$runId.$blockId.$instanceId\t$message")
+                val path =
+                    "$runId" + blockId?.let { ".$it" }.let { it ?: "" } + instanceId?.let { ".$it" }.let { it ?: "" }
+                stream.println("$dateTime\t$severity\t$path\t$message")
             }
 
             is RunStatusUpdate -> stream.println("$dateTime\tRUN\t${event.runId}\t${event.status}")

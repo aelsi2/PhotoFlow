@@ -10,6 +10,7 @@ import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.signature.InputPortSet
 import ru.nsu.photoflow.core.signature.OutputPortSet
 import ru.nsu.photoflow.core.signature.ParamSchema
+import java.io.Writer
 
 class BlockScriptHost private constructor() {
     var blockMetaClosure: Closure<*>? = null
@@ -75,11 +76,17 @@ class BlockScriptHost private constructor() {
             return scriptClass
         }
 
-        fun CompiledScript.run(): BlockScriptHost {
+        fun CompiledScript.run(
+            outWriter: Writer = Writer.nullWriter(),
+            errWriter: Writer = Writer.nullWriter(),
+        ): BlockScriptHost {
             val host = BlockScriptHost()
             activeHost.set(host)
             try {
-                getDeclaredConstructor().newInstance().run()
+                val script = getDeclaredConstructor().newInstance()
+                script.binding.setVariable("out", outWriter)
+                script.binding.setVariable("err", errWriter)
+                script.run()
             } finally {
                 activeHost.remove()
             }

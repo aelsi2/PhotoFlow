@@ -1,6 +1,7 @@
 package ru.nsu.photoflow.executor.block_types.groovy
 
 import groovy.lang.Closure
+import groovy.lang.Script
 import ru.nsu.photoflow.core.parameters.ParamValue.Companion.toRaw
 import ru.nsu.photoflow.core.pipeline.BlockState
 import ru.nsu.photoflow.core.runs.events.LogSeverity
@@ -9,6 +10,7 @@ import ru.nsu.photoflow.executor.cache.CacheManager
 import ru.nsu.photoflow.executor.model.Artifact
 import java.io.File
 import java.io.InputStream
+import java.io.Writer
 import java.nio.file.Path
 import kotlin.concurrent.thread
 

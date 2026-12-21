@@ -8,4 +8,5 @@ enum class RunStatus {
     FINISHED,
     ERROR,
     CANCELLED,
+    INVALID,
 }
