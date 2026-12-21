@@ -72,9 +72,7 @@ class ExecBlock(
             PrintWriter(writer).use { pw ->
                 error.printStackTrace(pw)
             }
-            for (line in writer.toString().lineSequence()) {
-                context.logger.log(LogSeverity.ERROR, line)
-            }
+            context.logger.log(LogSeverity.ERROR, writer.toString())
             context.statusTracker.onError()
             throw DependencyException(context.blockId, error)
         }
