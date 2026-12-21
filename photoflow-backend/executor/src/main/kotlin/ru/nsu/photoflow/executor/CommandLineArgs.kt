@@ -57,6 +57,9 @@ class CommandLineArgs(args: Array<String>) {
                 throw CliException("Pipeline file path has to be specified in the first positional argument.")
             }
             val values = commandLine.getOptionValues("block")?.toList()?.chunked(2) ?: listOf()
+            if (values.last().size != 2) {
+                throw CliException("Missing file path or id for block.")
+            }
             for ((id, _) in values) {
                 if (id.toUIntOrNull() == null) {
                     throw CliException("Invalid block type id: $id")
