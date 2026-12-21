@@ -55,15 +55,6 @@ sealed interface FileType : ArtifactType {
         override val suffixes: Set<String>
     ) : FileType
 
-    /**
-     * Gets the path with one of the extensions that correspond to this file type.
-     */
-    fun replaceExtension(path: Path): Path {
-        val name = path.nameWithoutExtension
-        val suffix = suffixes.firstOrNull()?.let { ".$it" } ?: ""
-        return path.resolveSibling(name + suffix)
-    }
-
     companion object {
         /**
          * Gets the corresponding [FileType] for a file extension.
@@ -78,6 +69,25 @@ sealed interface FileType : ArtifactType {
                 }
             }
             return User(setOf(extension))
+        }
+
+        /**
+         * Gets the canonical file extension for the [FileType].
+         */
+        fun FileType.toExtension(): String {
+            if (suffixes.isEmpty()) {
+                return ""
+            }
+            return suffixes.first()
+        }
+
+        /**
+         * Gets the path with one of the extensions that correspond to this file type.
+         */
+        fun FileType.replaceExtension(path: Path): Path {
+            val name = path.nameWithoutExtension
+            val ext = toExtension()
+            return path.resolveSibling(name + if (ext.isNotEmpty()) ".$ext" else "")
         }
     }
 }

@@ -8,7 +8,7 @@ import java.nio.file.Path
 data class RunOutputArtifact(
     private val key: String,
     val declType: ArtifactPattern,
-    private val cacheOutputBuilder: CacheManager.OutputBuilder
+    private val cacheTransactionBuilder: CacheManager.TransactionBuilder
 ) {
     val path: Path
         get() {
@@ -22,6 +22,6 @@ data class RunOutputArtifact(
         check(declType sup fileType) {
             "Requested file type $fileType is not compatible with declared output type $declType"
         }
-        return cacheOutputBuilder.putNew(key, fileType)
+        return cacheTransactionBuilder.putFile(key, fileType)
     }
 }

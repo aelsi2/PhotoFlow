@@ -36,7 +36,7 @@ class GroovyExecBlockType(private val compiledScript: BlockScriptHost.CompiledSc
                 )
             }
 
-            return context.cacheManager.getOrPutAll(
+            return context.cacheManager.withTransaction(
                 outputs = outputKeys,
                 onCacheHit = {
                     context.statusTracker.onCacheHit()
@@ -49,7 +49,7 @@ class GroovyExecBlockType(private val compiledScript: BlockScriptHost.CompiledSc
                         context = context,
                         blockState = blockState,
                         inputs = inputs,
-                        cacheOutputBuilder = this@getOrPutAll
+                        cacheTransactionBuilder = this@withTransaction
                     )
                     ExecLoggerWriter(context.logger, LogSeverity.INFO).use { outWriter ->
                         ExecLoggerWriter(context.logger, LogSeverity.WARN).use { errWriter ->

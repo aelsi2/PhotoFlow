@@ -1,143 +1,137 @@
 package ru.nsu.photoflow.executor.cache
 
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import ru.nsu.photoflow.core.artifact_types.ArtifactType
 import ru.nsu.photoflow.core.artifact_types.FileType
+import ru.nsu.photoflow.core.artifact_types.FileType.Companion.replaceExtension
+import ru.nsu.photoflow.core.artifact_types.ListType
 import ru.nsu.photoflow.executor.model.Artifact
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import kotlin.io.path.extension
-import kotlin.io.path.isDirectory
+import java.security.SecureRandom
+import kotlin.io.path.*
 
 class DiskCacheManager(cacheRoot: Path?) : CacheManager {
     private val normalizedRoot = (cacheRoot ?: Files.createTempDirectory("photoFlowTmp"))
         .toAbsolutePath().normalize()
-    private val inProgress = HashMap<CacheKey, CompletableDeferred<Artifact.File>>()
-    private val inProgressMutex = Mutex()
+    private val random = SecureRandom()
 
     init {
         Files.createDirectories(normalizedRoot)
     }
 
-    override suspend fun getOrPutAll(
+    override suspend fun withTransaction(
         outputs: Map<String, CacheKey>,
         onCacheHit: suspend () -> Unit,
-        compute: suspend CacheManager.OutputBuilder.() -> Unit,
-    ): Map<String, Artifact.File> {
+        compute: suspend CacheManager.TransactionBuilder.() -> Unit,
+    ): Map<String, Artifact> {
         if (outputs.isEmpty()) {
             onCacheHit()
             return emptyMap()
         }
 
-        require(outputs.values.distinct().size == outputs.size) {
-            "Output cache keys must be distinct"
-        }
-
-        val toComplete = HashMap<String, OwnedOutput>()
-        val toAwait = HashMap<String, Deferred<Artifact.File>>()
-
-        while (true) {
-            inProgressMutex.withLock {
-                if (outputs.none { (_, cacheKey) -> inProgress.contains(cacheKey) }) {
-                    // We have control over all output files
-                    for ((portKey, cacheKey) in outputs) {
-                        val newDeferred = CompletableDeferred<Artifact.File>()
-                        toComplete[portKey] = OwnedOutput(cacheKey, newDeferred)
-                        inProgress[cacheKey] = newDeferred
-                    }
-                    break
-                }
-
-                toAwait.clear()
-                for ((portKey, cacheKey) in outputs) {
-                    val existing = inProgress[cacheKey]
-                    if (existing != null) {
-                        toAwait[portKey] = existing
-                    }
-                }
-            }
-            if (toAwait.size == outputs.size) {
-                // A block with identical data is already running, so just take its outputs
-                onCacheHit()
-                return toAwait.mapValues { (_, deferred) -> deferred.await() }
-            }
-            // Some input conflicts, yield to the other block
-            for (deferred in toAwait.values) {
-                deferred.await()
-            }
-        }
-
+        val tempDirs = ArrayList<Path>()
         try {
             val cached = withContext(Dispatchers.IO) {
-                toComplete.entries.map { (portKey, ownedOutput) ->
-                    val (cacheKey, _) = ownedOutput
+                outputs.map { (portKey, cacheKey) ->
                     portKey to findCached(cacheKey)
                 }.filter { (_, artifact) -> artifact != null }
             }
 
-            if (cached.size == toComplete.size) {
+            if (cached.size == outputs.size) {
                 // All outputs are cached, skip the calculation
                 val cached = cached.associate { (key, value) -> key to value!! }
-                inProgressMutex.withLock {
-                    for ((portKey, ownedOutput) in toComplete) {
-                        val (cacheKey, deferred) = ownedOutput
-                        inProgress.remove(cacheKey, deferred)
-                        deferred.complete(cached.getValue(portKey))
-                    }
-                }
                 onCacheHit()
                 return cached
             }
 
-            withContext(Dispatchers.IO) {
-                // Make sure that the block doesn't see any previous files
-                for ((_, ownedOutput) in toComplete) {
-                    removeCached(ownedOutput.cacheKey)
-                }
-            }
-
             // Do the actual calculation
-            val builder = OutputBuilder(outputs)
+            val builder = TransactionBuilder(outputs, tempDirs)
             builder.compute()
 
-            withContext(Dispatchers.IO) {
-                for ((portKey, ownedOutput) in toComplete) {
-                    val (cacheKey, deferred) = ownedOutput
-                    val artifact = builder.outputFiles[portKey]
-                        ?: error("Output '$portKey' did not declare a file")
-                    check(Files.isRegularFile(artifact.file)) {
-                        "Output '$portKey' did not produce a file"
+            // Validate and commit transaction
+            return withContext(Dispatchers.IO) {
+                val artifactsToCommit = builder.outputArtifacts
+                for (portKey in outputs.keys) {
+                    artifactsToCommit[portKey] ?: error("Output '$portKey' did not declare a an artifact")
+                }
+                for (artifact in artifactsToCommit.values.flatMap { it.enumerateLeafToRoot() }) {
+                    val sourcePath = artifact.file ?: continue
+                    check(Files.isRegularFile(sourcePath)) {
+                        "Cannot commit file because it is missing"
                     }
-                    inProgressMutex.withLock { inProgress.remove(cacheKey, deferred) }
-                    deferred.complete(artifact)
+                }
+
+                val committed = HashMap<CacheKey, Artifact>()
+                fun commit(artifact: Artifact): Artifact {
+                    committed[artifact.cacheKey]?.let { return it }
+
+                    val withCommittedChildren = when (artifact) {
+                        is Artifact.File -> artifact
+                        is Artifact.List -> artifact.copy(children = artifact.children.map(::commit))
+                    }
+
+                    val sourcePath = withCommittedChildren.file ?: return withCommittedChildren
+                    val directory = getEntryDirectory(withCommittedChildren.cacheKey)
+                    val targetPath = getArtifactPath(directory, withCommittedChildren.type)
+                    Files.createDirectories(directory)
+
+                    try {
+                        // This, without is to work around NTFS file locking quirks
+                        Files.move(
+                            sourcePath,
+                            targetPath,
+                            StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE
+                        )
+                    } catch (error: java.nio.file.AccessDeniedException) {
+                        if (!Files.isRegularFile(targetPath)) {
+                            throw error
+                        }
+                        Files.deleteIfExists(sourcePath)
+                    }
+                    // If we get an error here, then we'll have a partial commit, but this is fine
+                    // because the committed file should still be valid
+
+                    return withCommittedChildren.withFile(targetPath).also {
+                        committed[artifact.cacheKey] = it
+                    }
+                }
+
+                artifactsToCommit.mapValues { (_, value) -> commit(value) }
+            }
+        } finally {
+            withContext(Dispatchers.IO + NonCancellable) {
+                for (tempDir in tempDirs) {
+                    removeDirectory(tempDir)
                 }
             }
-            return builder.outputFiles
-        } catch (t: Throwable) {
-            withContext(NonCancellable + Dispatchers.IO) {
-                for ((cacheKey, deferred) in toComplete.values) {
-                    removeCached(cacheKey)
-                    inProgressMutex.withLock { inProgress.remove(cacheKey, deferred) }
-                    deferred.completeExceptionally(t)
-                }
-            }
-            throw t
         }
     }
 
-    private fun getEntryDirectory(key: CacheKey): Path {
-        val hex = key.toHex()
-        val prefix = hex.substring(0, 2)
-        return normalizedRoot.resolve(prefix).resolve(hex)
+    private fun makeTempDirectory(): Path {
+        val path = normalizedRoot.resolve("tmp_${random.nextLong().toULong()}")
+        Files.createDirectories(path)
+        return path
     }
 
-    private fun findCached(key: CacheKey): Artifact.File? {
+    private fun getEntryDirectory(key: CacheKey, root: Path = normalizedRoot): Path {
+        val hex = key.toHex()
+        val prefix = hex.substring(0, 2)
+        return root.resolve(prefix).resolve(hex)
+    }
+
+    private fun getArtifactPath(entryDirectory: Path, type: ArtifactType): Path = when (type) {
+        is FileType -> entryDirectory.resolve("file").let { type.replaceExtension(it) }
+        is ListType -> entryDirectory.resolve("list.json")
+    }
+
+    private fun findCached(key: CacheKey): Artifact? {
         val directory = getEntryDirectory(key)
         if (!directory.isDirectory()) {
             return null
@@ -147,56 +141,120 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
             stream.filter { Files.isRegularFile(it) }.findFirst().orElse(null)
         } ?: return null
 
-        val type = FileType.fromExtension(file.extension)
-        return Artifact.File(file, type, key)
+        return when (file.nameWithoutExtension) {
+            "file" -> {
+                val type = FileType.fromExtension(file.extension)
+                Artifact.File(file, type, key)
+            }
+
+            "list" if file.extension == "json" -> {
+                val cachedList = CachedList.read(file)
+                val children = cachedList.children.map { findCached(it) }
+                if (children.any { it == null }) {
+                    return null
+                }
+                @Suppress("UNCHECKED_CAST")
+                Artifact.List(children as List<Artifact>, cachedList.type, key)
+            }
+
+            else -> error("Invalid cache entry")
+        }
     }
 
-    private fun removeCached(key: CacheKey) {
-        val directory = getEntryDirectory(key)
+    private fun removeDirectory(directory: Path) {
         if (!Files.exists(directory)) {
             return
         }
-        runCatching {
+        try {
             Files.walk(directory).use { walk ->
                 walk.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
             }
+        } catch (_: Throwable) {
         }
     }
 
-    private data class OwnedOutput(
-        val cacheKey: CacheKey,
-        val deferred: CompletableDeferred<Artifact.File>
-    )
+    private fun copyOrLink(source: Path, target: Path) {
+        val normalizedSource = source.toAbsolutePath().normalize()
+        if (normalizedSource.startsWith(normalizedRoot)) {
+            try {
+                Files.createLink(target, normalizedSource)
+                return
+            } catch (_: UnsupportedOperationException) {
+            } catch (_: FileSystemException) {
+            }
+        }
+        Files.copy(
+            normalizedSource,
+            target,
+            StandardCopyOption.REPLACE_EXISTING
+        )
+    }
 
-    private inner class OutputBuilder(
+    @Serializable
+    private data class CachedList(
+        val type: ListType,
+        val children: List<CacheKey>
+    ) {
+        companion object {
+            private val JSON = Json {}
+
+            fun read(path: Path): CachedList {
+                val text = path.readText(Charsets.UTF_8)
+                return JSON.decodeFromString<CachedList>(text)
+            }
+
+        }
+
+        fun write(path: Path) {
+            val text = JSON.encodeToString(this)
+            path.writeText(text)
+        }
+    }
+
+    private inner class TransactionBuilder(
         private val outputs: Map<String, CacheKey>,
-    ) : CacheManager.OutputBuilder {
-        val outputFiles: Map<String, Artifact.File>
-            field = HashMap<String, Artifact.File>()
+        private val tempDirs: MutableList<Path>,
+    ) : CacheManager.TransactionBuilder {
+        private val tempDir: Path = makeTempDir()
 
-        override fun putNew(key: String, type: FileType): Path {
+        val outputArtifacts: Map<String, Artifact>
+            field = HashMap<String, Artifact>()
+
+        override fun putFile(key: String, type: FileType): Path {
             val cacheKey = outputs.getValue(key)
-            val directory = getEntryDirectory(cacheKey)
+            val directory = getEntryDirectory(cacheKey, tempDir)
+            val path = getArtifactPath(directory, type)
             Files.createDirectories(directory)
-            val path = directory.resolve("artifact").let { type.replaceExtension(it) }
-            outputFiles[key] = Artifact.File(path, type, cacheKey)
+            outputArtifacts[key] = Artifact.File(path, type, cacheKey)
             return path
         }
 
-        override fun putExisting(key: String, type: FileType, source: Path) {
-            val targetPath = putNew(key, type)
-
-            val normalizedSource = source.toAbsolutePath().normalize()
-            if (normalizedSource.startsWith(normalizedRoot)) {
-                try {
-                    Files.createLink(targetPath, normalizedSource)
-                    return
-                } catch (_: UnsupportedOperationException) {
-                } catch (_: FileSystemException) {
-                }
-            }
-            // fall back to copy if file is outside the cache directory or if copying is not supported
-            Files.copy(normalizedSource, targetPath, StandardCopyOption.REPLACE_EXISTING)
+        override fun putList(key: String, type: ListType, children: List<Artifact>) {
+            putExternal(key, Artifact.List(children, type, outputs.getValue(key)))
         }
+
+        override fun putExternal(key: String, artifact: Artifact): Artifact =
+            putExternal(artifact).also { outputArtifacts[key] = it }
+
+        private fun putExternal(artifact: Artifact): Artifact = when (artifact) {
+            is Artifact.List -> {
+                val children = artifact.children.map { putExternal(it) }
+                val directory = getEntryDirectory(artifact.cacheKey, tempDir)
+                val path = getArtifactPath(directory, artifact.type)
+                Files.createDirectories(directory)
+                CachedList(artifact.type, children.map { it.cacheKey }).write(path)
+                artifact.copy(children = children, file = path)
+            }
+
+            is Artifact.File -> {
+                val directory = getEntryDirectory(artifact.cacheKey, tempDir)
+                val path = getArtifactPath(directory, artifact.type)
+                Files.createDirectories(directory)
+                copyOrLink(artifact.file, path)
+                artifact.copy(file = path)
+            }
+        }
+
+        override fun makeTempDir(): Path = this@DiskCacheManager.makeTempDirectory().also { tempDirs.addLast(it) }
     }
 }

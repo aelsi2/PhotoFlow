@@ -30,9 +30,9 @@ object CastExecBlockType : BlockType by CastBlockType, ExecBlockType {
                 params = block.params,
                 inputs = mapOf("in" to inFile.cacheKey)
             )
-            return context.cacheManager.getOrPutAll("out" to outKey) {
+            return context.cacheManager.withTransaction("out" to outKey) {
                 withContext(Dispatchers.IO){
-                    putExisting("out", outType, inFile.file)
+                    putExternalFile("out", outType, inFile.file)
                 }
             }
         }

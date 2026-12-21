@@ -1,5 +1,13 @@
 package ru.nsu.photoflow.executor.cache
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import ru.nsu.photoflow.core.artifact_types.FileType
+import ru.nsu.photoflow.core.artifact_types.FileType.Companion.toExtension
 import ru.nsu.photoflow.core.parameters.BoolValue
 import ru.nsu.photoflow.core.parameters.EnumValue
 import ru.nsu.photoflow.core.parameters.FilePathValue
@@ -13,9 +21,15 @@ import java.io.OutputStream
 import java.nio.file.Path
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import kotlin.io.encoding.Base64
+import kotlin.io.path.extension
 import kotlin.io.path.inputStream
 
-data class CacheKey(val sha256: ByteArray) {
+@Serializable
+data class CacheKey(
+    @Serializable(with = Base64ByteArraySerializer::class)
+    val sha256: ByteArray
+) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (javaClass != other?.javaClass) return false
@@ -41,8 +55,11 @@ data class CacheKey(val sha256: ByteArray) {
         private fun makeDigest() = MessageDigest.getInstance("SHA-256")
 
         fun fromFile(path: Path): CacheKey {
+            val extension = path.extension
+            val normalizedExtension = FileType.fromExtension(extension).toExtension()
             val digest = makeDigest()
             digest.updateInt(FILE_MAGIC)
+            digest.updateString(normalizedExtension)
             DigestInputStream(path.inputStream(), digest).use { dis ->
                 dis.transferTo(OutputStream.nullOutputStream())
             }
@@ -146,5 +163,11 @@ data class CacheKey(val sha256: ByteArray) {
                 else -> updateInt(7)
             }
         }
+    }
+
+    object Base64ByteArraySerializer : KSerializer<ByteArray> {
+        override val descriptor = PrimitiveSerialDescriptor("Base64Bytes", PrimitiveKind.STRING)
+        override fun serialize(encoder: Encoder, value: ByteArray) = encoder.encodeString(Base64.encode(value))
+        override fun deserialize(decoder: Decoder): ByteArray = Base64.decode(decoder.decodeString())
     }
 }
