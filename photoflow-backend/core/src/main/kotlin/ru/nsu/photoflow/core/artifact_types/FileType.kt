@@ -15,7 +15,7 @@ sealed interface FileType : ArtifactType {
     val suffixes: Set<String>
 
     fun match(name: String): Boolean {
-        val extension = Path(name).extension.lowercase()
+        val extension = Path(name).extension.uppercase()
         return suffixes.isEmpty() && extension.isEmpty() || suffixes.any { it == extension }
     }
 
@@ -73,7 +73,7 @@ sealed interface FileType : ArtifactType {
                 return Unknown
             }
             for (entry in BuiltinType.entries) {
-                if (entry.suffixes.contains(extension.lowercase())) {
+                if (entry.suffixes.contains(extension.uppercase())) {
                     return Builtin(entry)
                 }
             }

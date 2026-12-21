@@ -4,6 +4,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import ru.nsu.photoflow.core.runs.events.LogSeverity
 import ru.nsu.photoflow.executor.BlockContext
 import ru.nsu.photoflow.executor.block_types.ExecAction
@@ -40,7 +42,9 @@ class ExecBlock(
     /**
      * Runs the block action, if it has not run yet.
      */
-    suspend fun run(): Map<String, SplitNode> = runResult.await()
+    suspend fun runToCompletion(): Map<String, SplitNode> = runResult.await().apply {
+        values.map { context.coroutineScope.async { it.awaitAll() } }.awaitAll()
+    }
 
     private fun SplitNode.guard(): SplitNode = when (this) {
         is SplitNode.Leaf -> SplitNode.Leaf(
@@ -73,6 +77,18 @@ class ExecBlock(
             }
             context.statusTracker.onError()
             throw DependencyException(context.blockId, error)
+        }
+    }
+
+    private suspend fun SplitNode.awaitAll(): Unit = when (this) {
+        is SplitNode.Leaf -> {
+            artifact.await()
+            Unit
+        }
+
+        is SplitNode.Branch -> coroutineScope {
+            children.await().map { child -> async { child.awaitAll() } }.awaitAll()
+            Unit
         }
     }
 }

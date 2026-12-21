@@ -1,5 +1,6 @@
 plugins {
     kotlin("jvm")
+    application
 }
 
 group = "ru.nsu.photoflow"
@@ -12,12 +13,18 @@ repositories {
 dependencies {
     implementation(project(":core"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.apache.groovy:groovy:6.0.1")
+    implementation("commons-cli:commons-cli:1.11.0")
     testImplementation(kotlin("test"))
 }
 
 kotlin {
     jvmToolchain(21)
+}
+
+application {
+    mainClass = "ru.nsu.photoflow.executor.AppKt"
 }
 
 tasks.test {

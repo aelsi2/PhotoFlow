@@ -49,7 +49,7 @@ abstract class SimpleAction(override val signature: BlockSignature) : ExecAction
         return run(inputSplitNodes, context, runCounter)
     }
 
-    private fun run(
+    private suspend fun run(
         inputs: Map<String, SplitNode>,
         context: BlockContext,
         runCounter: AtomicInteger,
@@ -64,6 +64,11 @@ abstract class SimpleAction(override val signature: BlockSignature) : ExecAction
                 }
                 val runId = runCounter.getAndAdd(1)
                 return@async runSingle(inputs, context, runId)
+            }
+            if (signature.outputs.isEmpty()) {
+                // If we don't do this, we'd just return an empty map straight away,
+                // and the caller wouldn't have anything to await.
+                outputs.await()
             }
             val splitOutputs = signature.outputs.byKey.keys.associateWith { key ->
                 context.coroutineScope.async {
@@ -110,6 +115,10 @@ abstract class SimpleAction(override val signature: BlockSignature) : ExecAction
                 }
             }
             results
+        }
+        if (signature.outputs.isEmpty()) {
+            // Same as above
+            outputs.await()
         }
 
         return signature.outputs.byKey.keys.associateWith { key ->

@@ -9,7 +9,7 @@ class RunEventExecLogger(
     private val runId: UInt,
     private val blockId: UInt,
 ) : ExecLogger {
-    override fun log(severity: LogSeverity, message: String, instanceId: UInt) {
+    override fun log(severity: LogSeverity, message: String, instanceId: UInt?) {
         eventReporter.report(
             Log(
                 runId = runId,

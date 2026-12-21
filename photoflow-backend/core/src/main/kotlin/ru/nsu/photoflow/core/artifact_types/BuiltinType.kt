@@ -7,18 +7,18 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class BuiltinType(val suffixes: Set<String>) {
-    JPEG("jpeg", "jpg"),
-    PNG("png"),
-    WEBP("webp"),
-    GIF("gif"),
-    MP4("mp4"),
-    RAW("raw"),
-    BMP("bmp"),
-    TIFF("tiff", "tif"),
-    SVG("svg"),
-    PSD("psd"),
-    KRA("kra"),
-    XCF("xcf");
+    JPEG("JPEG", "JPG"),
+    PNG("PNG"),
+    WEBP("WEBP"),
+    GIF("GIF"),
+    MP4("MP4"),
+    RAW("RAW"),
+    BMP("BMP"),
+    TIFF("TIFF", "TIF"),
+    SVG("SVG"),
+    PSD("PSD"),
+    KRA("KRA"),
+    XCF("XCF");
 
     constructor(vararg suffixes: String) : this(suffixes.toSet())
 }

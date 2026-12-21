@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 @SerialName("log")
 data class Log(
     override val runId: UInt,
-    val blockId: UInt,
-    val blockInstanceId: UInt,
+    val blockId: UInt? = null,
+    val blockInstanceId: UInt? = null,
     val severity: LogSeverity,
     val message: String,
     override val timestampMs: Long = System.currentTimeMillis(),

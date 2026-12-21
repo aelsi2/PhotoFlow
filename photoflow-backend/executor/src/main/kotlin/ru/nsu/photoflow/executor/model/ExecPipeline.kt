@@ -23,7 +23,7 @@ class ExecPipeline(
             eventReporter.report(RunStatusUpdate(runId, RunStatus.RUNNING))
         }
         try {
-            rootBlocks.map { pipelineContext.coroutineScope.async { it.run() } }.awaitAll()
+            rootBlocks.map { root -> pipelineContext.coroutineScope.async { root.runToCompletion() } }.awaitAll()
             pipelineContext.run {
                 eventReporter.report(RunStatusUpdate(runId, RunStatus.FINISHED))
             }
@@ -36,8 +36,7 @@ class ExecPipeline(
             pipelineContext.run {
                 eventReporter.report(RunStatusUpdate(runId, RunStatus.ERROR))
             }
-        }
-        finally {
+        } finally {
             pipelineContext.coroutineScope.cancel()
         }
     }
@@ -48,4 +47,6 @@ class ExecPipeline(
     fun cancel() {
         pipelineContext.coroutineScope.cancel()
     }
+
+
 }

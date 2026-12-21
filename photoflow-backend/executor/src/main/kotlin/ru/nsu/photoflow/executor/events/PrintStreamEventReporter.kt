@@ -15,7 +15,13 @@ class PrintStreamEventReporter(private val stream: PrintStream) : RunEventReport
         val dateTime = TIME_FORMAT.format(Instant.ofEpochMilli(event.timestampMs))
 
         when (event) {
-            is BlockStatusUpdate -> Unit
+            is BlockStatusUpdate -> {
+                val runId = event.runId
+                val blockId = event.blockId
+                val status = event.blockStatus
+                stream.println("$dateTime\tSTATUS\t$runId.$blockId\t$status")
+            }
+
             is Log -> {
                 val severity = event.severity
                 val runId = event.runId
@@ -25,7 +31,7 @@ class PrintStreamEventReporter(private val stream: PrintStream) : RunEventReport
                 stream.println("$dateTime\t$severity\t$runId.$blockId.$instanceId\t$message")
             }
 
-            is RunStatusUpdate -> stream.println("$dateTime RUN ${event.runId} ${event.status}")
+            is RunStatusUpdate -> stream.println("$dateTime\tRUN\t${event.runId}\t${event.status}")
         }
     }
 

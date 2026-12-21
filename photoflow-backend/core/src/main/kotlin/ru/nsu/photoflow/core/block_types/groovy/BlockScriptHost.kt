@@ -23,28 +23,28 @@ class BlockScriptHost private constructor() {
     var runClosure: Closure<*>? = null
         private set
 
-    abstract inner class ScriptBase : Script() {
+    abstract class ScriptBase : Script() {
         @Suppress("PropertyName")
         val Types = GroovyTypesNamespace
 
         fun blockType(closure: Closure<*>) {
-            blockMetaClosure = closure
+            current().blockMetaClosure = closure
         }
 
         fun params(closure: Closure<*>) {
-            paramsClosure = closure
+            current().paramsClosure = closure
         }
 
         fun inputs(closure: Closure<*>) {
-            inputsClosure = closure
+            current().inputsClosure = closure
         }
 
         fun outputs(closure: Closure<*>) {
-            outputsClosure = closure
+            current().outputsClosure = closure
         }
 
         fun run(closure: Closure<*>) {
-            runClosure = closure
+            current().runClosure = closure
         }
 
         fun choice(closure: Closure<*>): EnumType {
@@ -59,6 +59,11 @@ class BlockScriptHost private constructor() {
     typealias CompiledScript = Class<out ScriptBase>
 
     companion object {
+        private val activeHost = ThreadLocal<BlockScriptHost>()
+
+        internal fun current(): BlockScriptHost =
+            activeHost.get() ?: error("DSL block functions can only be called at the top level of a block script")
+
         fun compile(sourceCode: String): CompiledScript {
             val config = CompilerConfiguration().apply {
                 scriptBaseClass = ScriptBase::class.java.name
@@ -72,9 +77,12 @@ class BlockScriptHost private constructor() {
 
         fun CompiledScript.run(): BlockScriptHost {
             val host = BlockScriptHost()
-            val script = getDeclaredConstructor(BlockScriptHost::class.java)
-                .newInstance(host)
-            script.run()
+            activeHost.set(host)
+            try {
+                getDeclaredConstructor().newInstance().run()
+            } finally {
+                activeHost.remove()
+            }
             return host
         }
     }

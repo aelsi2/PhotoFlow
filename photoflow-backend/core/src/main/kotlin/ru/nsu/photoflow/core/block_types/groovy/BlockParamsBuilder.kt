@@ -77,7 +77,7 @@ abstract class BaseParamBuilder(val key: String) {
     open inner class Dsl {
         fun display(label: CharSequence) = apply { this@BaseParamBuilder.label = label.toString() }
         fun bindable(value: Boolean = true) = apply { this@BaseParamBuilder.bindable = value }
-        fun default(raw: Any?) = apply { this@BaseParamBuilder.defaultValue = raw?.let(ParamValue::fromRaw) }
+        fun defaultValue(raw: Any?) = apply { this@BaseParamBuilder.defaultValue = raw?.let(ParamValue::fromRaw) }
     }
 
     abstract fun makeDsl(): Dsl

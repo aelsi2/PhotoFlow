@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import ru.nsu.photoflow.core.block_types.registry.BlockTypeRegistry
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.pipeline.BlockState
@@ -40,7 +41,7 @@ class ExecPipelineBuilder(
 
         val cacheDirectory = pipeline.directory?.let(::Path)?.resolve(".photoFlow")
         val cacheManager = DiskCacheManager(cacheDirectory)
-        val pipelineScope = CoroutineScope(Job() + Dispatchers.Default)
+        val pipelineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val pipelineContext = PipelineContext(
             runId = runId,
             cacheManager = cacheManager,

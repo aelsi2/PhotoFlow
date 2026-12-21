@@ -34,6 +34,7 @@ class BlockRunBuilder(
         val params: Map<String, Any>
             get() = blockParameters
 
+        @JvmOverloads
         fun sh(
             options: Map<String, Any?> = emptyMap(),
             vararg args: Any,
