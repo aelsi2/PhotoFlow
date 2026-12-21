@@ -10,13 +10,15 @@ import java.nio.file.Path
 interface CacheManager {
     suspend fun getOrPutAll(
         outputs: Map<String, CacheKey>,
+        onCacheHit: suspend () -> Unit = {},
         compute: suspend OutputBuilder.() -> Unit,
     ): Map<String, Artifact.File>
 
     suspend fun getOrPutAll(
         vararg outputs: Pair<String, CacheKey>,
+        onCacheHit: suspend () -> Unit = {},
         compute: suspend OutputBuilder.() -> Unit,
-    ): Map<String, Artifact.File> = getOrPutAll(outputs.associate { (key, value) -> key to value }, compute)
+    ): Map<String, Artifact.File> = getOrPutAll(outputs.associate { (key, value) -> key to value }, onCacheHit, compute)
 
     interface OutputBuilder {
         fun putNew(key: String, type: FileType): Path

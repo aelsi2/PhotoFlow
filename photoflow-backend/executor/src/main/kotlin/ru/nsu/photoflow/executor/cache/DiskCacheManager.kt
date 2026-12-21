@@ -27,9 +27,11 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
 
     override suspend fun getOrPutAll(
         outputs: Map<String, CacheKey>,
+        onCacheHit: suspend () -> Unit,
         compute: suspend CacheManager.OutputBuilder.() -> Unit,
     ): Map<String, Artifact.File> {
         if (outputs.isEmpty()) {
+            onCacheHit()
             return emptyMap()
         }
 
@@ -62,6 +64,7 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
             }
             if (toAwait.size == outputs.size) {
                 // A block with identical data is already running, so just take its outputs
+                onCacheHit()
                 return toAwait.mapValues { (_, deferred) -> deferred.await() }
             }
             // Some input conflicts, yield to the other block
@@ -88,6 +91,7 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
                         deferred.complete(cached.getValue(portKey))
                     }
                 }
+                onCacheHit()
                 return cached
             }
 

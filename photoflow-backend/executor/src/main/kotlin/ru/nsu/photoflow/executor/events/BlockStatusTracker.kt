@@ -8,12 +8,13 @@ class BlockStatusTracker(private val reporter: ExecStatusReporter) {
     private var numQueued: Int = 0
     private var numFinished: Int = 0
     private var numRunning: Int = 0
+    private var numCached: Int = 0
     private var errored: Boolean = false
 
     fun onQueued() {
         synchronized(lock) {
             numQueued += 1
-            val newStatus = BlockStatus(numQueued, numFinished, numRunning, errored)
+            val newStatus = BlockStatus(numQueued, numFinished, numRunning, numCached, errored)
             reporter.report(newStatus)
         }
     }
@@ -23,7 +24,7 @@ class BlockStatusTracker(private val reporter: ExecStatusReporter) {
             require(numQueued > 0)
             numQueued -= 1
             numRunning += 1
-            val newStatus = BlockStatus(numQueued, numFinished, numRunning, errored)
+            val newStatus = BlockStatus(numQueued, numFinished, numRunning, numCached, errored)
             reporter.report(newStatus)
         }
     }
@@ -33,7 +34,15 @@ class BlockStatusTracker(private val reporter: ExecStatusReporter) {
             require(numRunning > 0)
             numRunning -= 1
             numFinished += 1
-            val newStatus = BlockStatus(numQueued, numFinished, numRunning, errored)
+            val newStatus = BlockStatus(numQueued, numFinished, numRunning, numCached, errored)
+            reporter.report(newStatus)
+        }
+    }
+
+    fun onCacheHit() {
+        synchronized(lock) {
+            numCached += 1
+            val newStatus = BlockStatus(numQueued, numFinished, numRunning, numCached, errored)
             reporter.report(newStatus)
         }
     }
@@ -41,7 +50,7 @@ class BlockStatusTracker(private val reporter: ExecStatusReporter) {
     fun onError() {
         synchronized(lock) {
             errored = true
-            val newStatus = BlockStatus(numQueued, numFinished, numRunning, true)
+            val newStatus = BlockStatus(numQueued, numFinished, numRunning, numCached, true)
             reporter.report(newStatus)
         }
     }

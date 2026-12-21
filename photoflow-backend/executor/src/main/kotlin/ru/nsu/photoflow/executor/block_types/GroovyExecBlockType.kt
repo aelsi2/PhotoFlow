@@ -36,7 +36,12 @@ class GroovyExecBlockType(private val compiledScript: BlockScriptHost.CompiledSc
                 )
             }
 
-            return context.cacheManager.getOrPutAll(outputKeys) {
+            return context.cacheManager.getOrPutAll(
+                outputs = outputKeys,
+                onCacheHit = {
+                    context.statusTracker.onCacheHit()
+                }
+            ) {
                 context.statusTracker.onQueued()
                 withContext(context.processDispatcher) {
                     context.statusTracker.onStarted()

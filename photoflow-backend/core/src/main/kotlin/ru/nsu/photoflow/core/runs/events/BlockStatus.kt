@@ -7,5 +7,6 @@ data class BlockStatus(
     val numQueued: Int,
     val numFinished: Int,
     val numRunning: Int,
+    val numCached: Int,
     val errored: Boolean,
 )
