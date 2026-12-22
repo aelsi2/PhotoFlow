@@ -14,6 +14,7 @@ import ru.nsu.photoflow.application.service.InferenceService
 import ru.nsu.photoflow.application.service.PipelineService
 import ru.nsu.photoflow.application.service.RunService
 import ru.nsu.photoflow.application.service.ScriptInference
+import ru.nsu.photoflow.application.service.SolverService
 import ru.nsu.photoflow.infrastructure.db.ExposedTransactionRunner
 import ru.nsu.photoflow.infrastructure.db.databaseFile
 import ru.nsu.photoflow.infrastructure.db.initializePipelineStorage
@@ -50,4 +51,5 @@ fun appModule(databaseUrl: String) =
         single { InferenceService(get(), get()) }
         single { BlockTypeService(get(), get(), get(), get()) }
         single { PipelineService(get(), get(), get()) }
+        single { SolverService(get(), get(), get()) }
     }

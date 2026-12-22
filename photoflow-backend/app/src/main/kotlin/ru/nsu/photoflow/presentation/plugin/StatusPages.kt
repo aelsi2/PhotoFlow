@@ -14,6 +14,7 @@ import ru.nsu.photoflow.application.exception.InferenceUnavailableException
 import ru.nsu.photoflow.application.exception.InvalidBlockTypeException
 import ru.nsu.photoflow.application.exception.InvalidPipelineException
 import ru.nsu.photoflow.application.exception.PipelineNotFoundException
+import ru.nsu.photoflow.application.service.PlanNotFoundException
 import ru.nsu.photoflow.application.service.RunNotFoundException
 import ru.nsu.photoflow.presentation.dto.ErrorResponse
 
@@ -39,6 +40,9 @@ fun Application.configureStatusPages() {
         }
         exception<BadRequestException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid request"))
+        }
+        exception<PlanNotFoundException> { call, cause ->
+            call.respond(HttpStatusCode.NotFound, ErrorResponse(cause.message.orEmpty()))
         }
         exception<RunNotFoundException> { call, cause ->
             call.respond(HttpStatusCode.NotFound, ErrorResponse(cause.message.orEmpty()))

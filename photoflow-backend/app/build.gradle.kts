@@ -15,6 +15,7 @@ plugins {
 dependencies {
     implementation(project(":core"))
     implementation(project(":scheduler"))
+    implementation(project(":solver"))
     runtimeOnly(project(":executor"))
     implementation("org.apache.groovy:groovy:6.0.1")
     // Ktor
