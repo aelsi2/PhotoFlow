@@ -10,9 +10,16 @@ import {
   Text,
   Title,
 } from "@mantine/core";
+import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import SyntaxHighlighter from "react-syntax-highlighter";
 import { atomOneDark } from "react-syntax-highlighter/dist/esm/styles/hljs";
+
+import {
+  useGetBlockTypeByIdSuspenseQuery,
+  usePutBlockTypeByIdMutation,
+} from "@/_generated/api";
+import { zBlockDefinition } from "@/_generated/api/zod.gen";
 
 import {
   findScriptErrors,
@@ -37,13 +44,30 @@ const SHARED_EDITOR_STYLE = {
   tabSize: 2,
 };
 
+const blockTypeEditorRouteApi = getRouteApi("/block-types/$blockTypeId/editor");
+
 export const BlockTypeEditorPage = () => {
-  const [script, setScript] = useState(INITIAL_SCRIPT);
+  const params = blockTypeEditorRouteApi.useParams();
+  const blockTypeQuery = useGetBlockTypeByIdSuspenseQuery({
+    request: {
+      path: {
+        id: params.blockTypeId,
+      },
+    },
+    params: {
+      select: (data) => zBlockDefinition.parse(data.data),
+    },
+  });
+  const [script, setScript] = useState<string>(
+    blockTypeQuery.data.script ?? INITIAL_SCRIPT,
+  );
   const [notice, setNotice] = useState<SaveNotice>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
 
   const scriptErrors = useMemo(() => findScriptErrors(script), [script]);
   const spec = useMemo(() => parseGroovyBlockSpec(script), [script]);
+
+  const saveBlockTypeMutation = usePutBlockTypeByIdMutation({});
 
   const handleSave = () => {
     if (scriptErrors.length > 0) {
@@ -54,10 +78,22 @@ export const BlockTypeEditorPage = () => {
       });
       return;
     }
+    saveBlockTypeMutation.mutate({
+      body: {
+        version: blockTypeQuery.data.version,
+        script: script,
+      },
+      path: {
+        id:
+          blockTypeQuery.data.id.type === "user"
+            ? String(blockTypeQuery.data.id.id)
+            : blockTypeQuery.data.id.builtinId,
+      },
+    });
     setNotice({
       kind: "success",
-      title: "Saved (draft)",
-      message: `Block type "${spec.name ?? "Untitled block"}" saved locally`,
+      title: "Saved",
+      message: `Block type "${spec.name ?? "Untitled block"}" saved`,
     });
   };
 

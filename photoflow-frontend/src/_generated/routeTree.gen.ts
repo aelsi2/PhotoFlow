@@ -11,9 +11,9 @@
 import { Route as rootRouteImport } from "./../routes/__root";
 import { Route as IndexRouteImport } from "./../routes/index";
 import { Route as BlockTypesIndexRouteImport } from "./../routes/block-types/index";
-import { Route as BlockTypesEditorRouteImport } from "./../routes/block-types/editor";
 import { Route as PipelinesIndexRouteImport } from "./../routes/pipelines/index";
 import { Route as PipelinesPipelineIdRouteRouteImport } from "./../routes/pipelines/$pipelineId/route";
+import { Route as BlockTypesBlockTypeIdEditorRouteImport } from "./../routes/block-types/$blockTypeId.editor";
 import { Route as PipelinesPipelineIdIndexRouteImport } from "./../routes/pipelines/$pipelineId/index";
 import { Route as PipelinesPipelineIdEditorRouteImport } from "./../routes/pipelines/$pipelineId/editor";
 
@@ -27,11 +27,6 @@ const BlockTypesIndexRoute = BlockTypesIndexRouteImport.update({
   path: "/block-types/",
   getParentRoute: () => rootRouteImport,
 } as any);
-const BlockTypesEditorRoute = BlockTypesEditorRouteImport.update({
-  id: "/block-types/editor",
-  path: "/block-types/editor",
-  getParentRoute: () => rootRouteImport,
-} as any);
 const PipelinesIndexRoute = PipelinesIndexRouteImport.update({
   id: "/pipelines/",
   path: "/pipelines/",
@@ -41,6 +36,12 @@ const PipelinesPipelineIdRouteRoute =
   PipelinesPipelineIdRouteRouteImport.update({
     id: "/pipelines/$pipelineId",
     path: "/pipelines/$pipelineId",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const BlockTypesBlockTypeIdEditorRoute =
+  BlockTypesBlockTypeIdEditorRouteImport.update({
+    id: "/block-types/$blockTypeId/editor",
+    path: "/block-types/$blockTypeId/editor",
     getParentRoute: () => rootRouteImport,
   } as any);
 const PipelinesPipelineIdIndexRoute =
@@ -59,17 +60,17 @@ const PipelinesPipelineIdEditorRoute =
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/pipelines/$pipelineId": typeof PipelinesPipelineIdRouteRouteWithChildren;
-  "/block-types/editor": typeof BlockTypesEditorRoute;
   "/block-types/": typeof BlockTypesIndexRoute;
   "/pipelines/": typeof PipelinesIndexRoute;
+  "/block-types/$blockTypeId/editor": typeof BlockTypesBlockTypeIdEditorRoute;
   "/pipelines/$pipelineId/editor": typeof PipelinesPipelineIdEditorRoute;
   "/pipelines/$pipelineId/": typeof PipelinesPipelineIdIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
-  "/block-types/editor": typeof BlockTypesEditorRoute;
   "/block-types": typeof BlockTypesIndexRoute;
   "/pipelines": typeof PipelinesIndexRoute;
+  "/block-types/$blockTypeId/editor": typeof BlockTypesBlockTypeIdEditorRoute;
   "/pipelines/$pipelineId/editor": typeof PipelinesPipelineIdEditorRoute;
   "/pipelines/$pipelineId": typeof PipelinesPipelineIdIndexRoute;
 }
@@ -77,9 +78,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/pipelines/$pipelineId": typeof PipelinesPipelineIdRouteRouteWithChildren;
-  "/block-types/editor": typeof BlockTypesEditorRoute;
   "/block-types/": typeof BlockTypesIndexRoute;
   "/pipelines/": typeof PipelinesIndexRoute;
+  "/block-types/$blockTypeId/editor": typeof BlockTypesBlockTypeIdEditorRoute;
   "/pipelines/$pipelineId/editor": typeof PipelinesPipelineIdEditorRoute;
   "/pipelines/$pipelineId/": typeof PipelinesPipelineIdIndexRoute;
 }
@@ -88,26 +89,26 @@ export interface FileRouteTypes {
   fullPaths:
     | "/"
     | "/pipelines/$pipelineId"
-    | "/block-types/editor"
     | "/block-types/"
     | "/pipelines/"
+    | "/block-types/$blockTypeId/editor"
     | "/pipelines/$pipelineId/editor"
     | "/pipelines/$pipelineId/";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
-    | "/block-types/editor"
     | "/block-types"
     | "/pipelines"
+    | "/block-types/$blockTypeId/editor"
     | "/pipelines/$pipelineId/editor"
     | "/pipelines/$pipelineId";
   id:
     | "__root__"
     | "/"
     | "/pipelines/$pipelineId"
-    | "/block-types/editor"
     | "/block-types/"
     | "/pipelines/"
+    | "/block-types/$blockTypeId/editor"
     | "/pipelines/$pipelineId/editor"
     | "/pipelines/$pipelineId/";
   fileRoutesById: FileRoutesById;
@@ -115,9 +116,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   PipelinesPipelineIdRouteRoute: typeof PipelinesPipelineIdRouteRouteWithChildren;
-  BlockTypesEditorRoute: typeof BlockTypesEditorRoute;
   BlockTypesIndexRoute: typeof BlockTypesIndexRoute;
   PipelinesIndexRoute: typeof PipelinesIndexRoute;
+  BlockTypesBlockTypeIdEditorRoute: typeof BlockTypesBlockTypeIdEditorRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -136,13 +137,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof BlockTypesIndexRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/block-types/editor": {
-      id: "/block-types/editor";
-      path: "/block-types/editor";
-      fullPath: "/block-types/editor";
-      preLoaderRoute: typeof BlockTypesEditorRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
     "/pipelines/": {
       id: "/pipelines/";
       path: "/pipelines";
@@ -155,6 +149,13 @@ declare module "@tanstack/react-router" {
       path: "/pipelines/$pipelineId";
       fullPath: "/pipelines/$pipelineId";
       preLoaderRoute: typeof PipelinesPipelineIdRouteRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/block-types/$blockTypeId/editor": {
+      id: "/block-types/$blockTypeId/editor";
+      path: "/block-types/$blockTypeId/editor";
+      fullPath: "/block-types/$blockTypeId/editor";
+      preLoaderRoute: typeof BlockTypesBlockTypeIdEditorRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/pipelines/$pipelineId/": {
@@ -193,9 +194,9 @@ const PipelinesPipelineIdRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PipelinesPipelineIdRouteRoute: PipelinesPipelineIdRouteRouteWithChildren,
-  BlockTypesEditorRoute: BlockTypesEditorRoute,
   BlockTypesIndexRoute: BlockTypesIndexRoute,
   PipelinesIndexRoute: PipelinesIndexRoute,
+  BlockTypesBlockTypeIdEditorRoute: BlockTypesBlockTypeIdEditorRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

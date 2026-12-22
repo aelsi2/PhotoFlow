@@ -54,7 +54,7 @@ export const PipelineDetailsPage = () => {
       onSave={(value) =>
         savePipelineMutation.mutate({
           path: { id: pipelineQuery.data.id },
-          body: { name: value },
+          body: { name: value, version: 1 },
         })
       }
       onCancel={() => changeEditing.close()}

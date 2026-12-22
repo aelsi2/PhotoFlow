@@ -1,1 +1,1 @@
-export { BlockTypesPage } from "./BlockTypesPage"
+export { BlockTypesPage } from "./BlockTypesPage";

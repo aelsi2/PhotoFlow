@@ -8,6 +8,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
@@ -107,7 +108,15 @@ export const BlockTypesPage = () => {
           {blockTypesQuery.data.map((blockType) => (
             <Table.Tr key={blockType.id.id}>
               <Table.Td>{blockType.id.id}</Table.Td>
-              <Table.Td>{blockType.signature.name}</Table.Td>
+              <Table.Td>
+                <Link
+                  to="/block-types/$blockTypeId/editor"
+                  params={{ blockTypeId: String(blockType.id.id) }}
+                  style={{ color: "inherit" }}
+                >
+                  {blockType.signature.name}
+                </Link>
+              </Table.Td>
               <Table.Td>
                 <ActionIcon
                   variant="subtle"
@@ -115,7 +124,8 @@ export const BlockTypesPage = () => {
                   aria-label={`Delete block type ${blockType.signature.name}`}
                   loading={
                     deleteblockTypeMutation.isPending &&
-                    +deleteblockTypeMutation.variables?.path.id === blockType.id.id
+                    +deleteblockTypeMutation.variables?.path.id ===
+                    blockType.id.id
                   }
                   disabled={deleteblockTypeMutation.isPending}
                   onClick={() =>
