@@ -6,13 +6,116 @@ export const zCreatePipelineRequest = z.object({
     name: z.string().min(1)
 });
 
+export const zParameter = z.object({
+    key: z.string(),
+    label: z.string(),
+    type: z.record(z.string(), z.unknown()),
+    defaultValue: z.optional(z.union([
+        z.record(z.string(), z.unknown()),
+        z.null()
+    ])),
+    bindable: z.optional(z.boolean())
+});
+
+export const zBlockTypeId = z.union([
+    z.object({
+        type: z.literal('builtin'),
+        builtinId: z.enum([
+            'IMPORT',
+            'EXPORT',
+            'CAST',
+            'SPLIT',
+            'COLLECT'
+        ])
+    }),
+    z.object({
+        type: z.literal('user'),
+        id: z.int().gte(1)
+    })
+]);
+
+export const zBlock = z.object({
+    id: z.int().gte(0),
+    typeId: zBlockTypeId,
+    position: z.object({
+        x: z.number(),
+        y: z.number()
+    }),
+    params: z.record(z.string(), z.record(z.string(), z.unknown()))
+});
+
+/**
+ * Full replacement. Use the last returned version. Omitted arrays become empty.
+ */
 export const zSavePipelineRequest = z.object({
+    name: z.string().min(1),
+    version: z.int().gte(1),
+    directory: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    parameters: z.optional(z.array(zParameter)),
+    blocks: z.optional(z.array(zBlock)),
+    connections: z.optional(z.array(z.object({
+        fromId: z.int().gte(0),
+        toId: z.int().gte(0),
+        fromPort: z.string(),
+        toPort: z.string()
+    })))
+});
+
+export const zPipelineResponse = zSavePipelineRequest.and(z.object({
+    id: z.int()
+}));
+
+export const zBlockSignature = z.object({
+    name: z.string(),
+    isRoot: z.optional(z.boolean()),
+    inputs: z.optional(z.array(z.object({
+        key: z.string(),
+        label: z.string(),
+        constraint: z.record(z.string(), z.unknown()),
+        required: z.boolean()
+    }))),
+    outputs: z.optional(z.array(z.object({
+        key: z.string(),
+        label: z.string(),
+        type: z.record(z.string(), z.unknown())
+    }))),
+    params: z.optional(z.array(zParameter))
+});
+
+export const zCreateBlockType = z.object({
     name: z.string().min(1)
 });
 
-export const zPipelineResponse = z.object({
-    id: z.int(),
-    name: z.string()
+export const zSaveBlockType = z.object({
+    version: z.int(),
+    signature: zBlockSignature,
+    action: z.string().min(1),
+    confirm: z.optional(z.boolean()).default(false)
+});
+
+export const zBlockDefinition = z.object({
+    id: zBlockTypeId,
+    version: z.int(),
+    signature: zBlockSignature,
+    action: z.optional(z.union([
+        z.string(),
+        z.null()
+    ]))
+});
+
+export const zBlockTypeList = z.array(zBlockDefinition);
+
+export const zInferBlockType = z.object({
+    blockTypeId: zBlockTypeId,
+    blockId: z.optional(z.int().gte(0)),
+    inputs: z.optional(z.record(z.string(), z.union([
+        z.record(z.string(), z.unknown()),
+        z.null()
+    ]))),
+    parameters: z.optional(z.record(z.string(), z.record(z.string(), z.unknown())))
 });
 
 export const zErrorResponse = z.object({
@@ -79,3 +182,75 @@ export const zSavePipelineData = z.object({
  * Pipeline saved
  */
 export const zSavePipelineResponse = zPipelineResponse;
+
+export const zListBlockTypesData = z.object({
+    body: z.optional(z.never()),
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful operation
+ */
+export const zListBlockTypesResponse = zBlockTypeList;
+
+export const zCreateBlockTypeData = z.object({
+    body: zCreateBlockType,
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful operation
+ */
+export const zCreateBlockTypeResponse = zBlockDefinition;
+
+export const zDeleteBlockTypeData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.string()
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful operation
+ */
+export const zDeleteBlockTypeResponse = z.void();
+
+export const zGetBlockTypeData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.string()
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful operation
+ */
+export const zGetBlockTypeResponse = zBlockDefinition;
+
+export const zSaveBlockTypeData = z.object({
+    body: zSaveBlockType,
+    path: z.object({
+        id: z.string()
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful operation
+ */
+export const zSaveBlockTypeResponse = zBlockDefinition;
+
+export const zInferBlockTypeData = z.object({
+    body: zInferBlockType,
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * Successful operation
+ */
+export const zInferBlockTypeResponse = zBlockSignature;
