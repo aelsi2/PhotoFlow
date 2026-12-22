@@ -97,11 +97,18 @@ class PipelineScheduler(
         }
     }
 
-    private suspend fun runWorkerProcess(index: Int) = coroutineScope {
+    private suspend fun runWorkerProcess(index: Int) = withContext(Dispatchers.IO) {
         val runningIds = HashSet<UInt>()
         val semaphore = Semaphore(maxRunsPerWorker)
 
-        val process = withContext(Dispatchers.IO) { workerCommandBuilder().start() }
+        val process = workerCommandBuilder().start()
+        val shutdown = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                process.destroy()
+            }
+        }
         val stderrThread = thread(isDaemon = true, name = "executor-$index-stderr") {
             process.errorStream.bufferedReader().useLines { lines ->
                 lines.forEach { System.err.println("[executor-$index] $it") }
@@ -171,6 +178,7 @@ class PipelineScheduler(
 
             client.use { it.run() }
         } finally {
+            shutdown.cancel()
             scheduleJob?.cancel()
             cancelJob?.cancel()
 
