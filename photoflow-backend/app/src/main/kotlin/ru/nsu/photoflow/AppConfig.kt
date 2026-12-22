@@ -8,13 +8,15 @@ data class AppConfig(
     val database: DbConfig = DbConfig(),
 )
 
+private const val MAX_PORT = 65_535
+
 @Serializable
 data class ServerConfig(
     val host: String = "0.0.0.0",
     val port: Int = 8080,
 ) {
     init {
-        require(port in 1..65535) { "Port must be in 1..65535, got $port" }
+        require(port in 1..MAX_PORT) { "Port must be in 1..$MAX_PORT, got $port" }
     }
 }
 
