@@ -3,11 +3,11 @@ import { BaseNodeContent } from "./BaseNodeContent";
 import { BaseNodeHeader } from "./BaseNodeHeader";
 import { BaseNodePort } from "./BaseNodePort";
 
-type BaseNodeSubComponents = {
+interface BaseNodeSubComponents {
   Header: typeof BaseNodeHeader;
   Content: typeof BaseNodeContent;
   Port: typeof BaseNodePort;
-};
+}
 
 const BaseNode = BaseNodeComponent as React.FC<
   React.ComponentProps<typeof BaseNodeComponent>

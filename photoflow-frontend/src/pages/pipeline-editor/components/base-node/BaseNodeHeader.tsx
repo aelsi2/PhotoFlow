@@ -1,4 +1,5 @@
 import { Box, getContrastColor, useMantineTheme } from "@mantine/core";
+
 import type { PropsWithChildren } from "react";
 
 export const BaseNodeHeader = ({ children }: PropsWithChildren) => {
