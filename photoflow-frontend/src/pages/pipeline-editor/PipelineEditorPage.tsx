@@ -4,13 +4,14 @@ import { useCallback, useRef, useState } from "react";
 
 import {
   useGetBlockTypesSuspenseQuery,
-  type BlockTypeId,
+  type BlockDefinition,
 } from "@/_generated/api";
 import { zBlockTypeList } from "@/_generated/api/zod.gen";
 
+import { BlockNode, type BlockNodeType } from "./components/block-node";
+
 import type {
   ReactFlowInstance,
-  Node,
   Edge,
   OnNodesChange,
   OnEdgesChange,
@@ -19,13 +20,19 @@ import type {
 
 import "@xyflow/react/style.css";
 
+type AppNode = BlockNodeType;
+
+const nodeTypes = {
+  block: BlockNode,
+};
+
 export const PipelineEditorPage = () => {
-  const flowInstance = useRef<ReactFlowInstance<Node, Edge>>(undefined);
+  const flowInstance = useRef<ReactFlowInstance<AppNode, Edge>>(undefined);
   const blockIdCounter = useRef(1);
-  const [blocks, setBlocks] = useState<Node[]>([]);
+  const [blocks, setBlocks] = useState<AppNode[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
 
-  const onNodesChange: OnNodesChange = useCallback(
+  const onNodesChange: OnNodesChange<AppNode> = useCallback(
     (changes) => setBlocks((nodesSnapshot) => changes.applyTo(nodesSnapshot)),
     [],
   );
@@ -39,7 +46,7 @@ export const PipelineEditorPage = () => {
   );
   const onAddBlock = (
     event: React.MouseEvent<HTMLButtonElement>,
-    blockTypeId: BlockTypeId,
+    blockType: BlockDefinition,
   ) => {
     const eventPosition = {
       x: event.clientX,
@@ -48,10 +55,11 @@ export const PipelineEditorPage = () => {
     const position =
       flowInstance.current?.screenToFlowPosition(eventPosition) ??
       eventPosition;
-    const node: Node = {
+    const node: BlockNodeType = {
       id: `n${blockIdCounter.current}`,
+      type: "block",
       position,
-      data: { label: `Node ${blockIdCounter.current}: ${blockTypeId.type}` },
+      data: { blockType },
     };
 
     setBlocks([...blocks, node]);
@@ -70,6 +78,7 @@ export const PipelineEditorPage = () => {
           <ReactFlow
             onInit={(instance) => (flowInstance.current = instance)}
             nodes={blocks}
+            nodeTypes={nodeTypes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
@@ -91,7 +100,7 @@ export const PipelineEditorPage = () => {
               {blockTypesQuery.data.map((blockType) => (
                 <Menu.Item
                   key={blockType.id.type}
-                  onClick={(event) => onAddBlock(event, blockType.id)}
+                  onClick={(event) => onAddBlock(event, blockType)}
                 >
                   {blockType.signature.name}
                 </Menu.Item>
