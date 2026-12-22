@@ -6,16 +6,20 @@ import org.koin.ktor.ext.inject
 import ru.nsu.photoflow.application.service.BlockTypeService
 import ru.nsu.photoflow.application.service.InferenceService
 import ru.nsu.photoflow.application.service.PipelineService
+import ru.nsu.photoflow.application.service.RunService
 import ru.nsu.photoflow.presentation.route.blockTypeRoutes
 import ru.nsu.photoflow.presentation.route.inferenceRoutes
 import ru.nsu.photoflow.presentation.route.pipelineRoutes
+import ru.nsu.photoflow.presentation.route.runRoutes
 
 fun Application.configureRouting() {
     val service by inject<PipelineService>()
     val inference by inject<InferenceService>()
     val types by inject<BlockTypeService>()
 
+    val runs by inject<RunService>()
     routing {
+        runRoutes(runs)
         pipelineRoutes(service)
         blockTypeRoutes(types)
         inferenceRoutes(inference)

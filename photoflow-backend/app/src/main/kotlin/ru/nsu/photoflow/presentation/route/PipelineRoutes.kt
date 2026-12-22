@@ -58,6 +58,6 @@ fun Route.pipelineRoutes(service: PipelineService) {
     }
 }
 
-private fun ApplicationCall.pipelineId(): UInt =
+internal fun ApplicationCall.pipelineId(): UInt =
     parameters["id"]?.toIntOrNull()?.takeIf { it > 0 }?.toUInt()
         ?: throw BadRequestException("Pipeline id must be a positive integer")

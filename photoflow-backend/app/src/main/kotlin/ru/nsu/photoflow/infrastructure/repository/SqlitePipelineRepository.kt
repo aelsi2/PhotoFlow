@@ -3,6 +3,7 @@ package ru.nsu.photoflow.infrastructure.repository
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -17,6 +18,7 @@ import ru.nsu.photoflow.core.pipeline.Pipeline
 import ru.nsu.photoflow.core.pipeline.PipelineData
 import ru.nsu.photoflow.core.pipeline.PipelineKey
 import ru.nsu.photoflow.infrastructure.db.PipelinesTable
+import ru.nsu.photoflow.infrastructure.db.Runs
 import ru.nsu.photoflow.infrastructure.db.publish
 import ru.nsu.photoflow.infrastructure.db.retire
 import ru.nsu.photoflow.infrastructure.files.PipelineFiles
@@ -86,6 +88,13 @@ class SqlitePipelineRepository(
     override fun deleteById(id: UInt): Boolean =
         transaction(database) {
             val key = keyFor(id) ?: return@transaction false
+            val active =
+                Runs
+                    .select(Runs.id)
+                    .where {
+                        (Runs.pipelineId eq id.toInt()) and Runs.finishedAt.isNull()
+                    }.limit(1)
+            if (!active.empty()) throw ConflictException("Cannot delete a pipeline with active runs")
             val deleted = PipelinesTable.deleteWhere { PipelinesTable.id eq id.toInt() } > 0
             if (deleted) retire(files, key)
             deleted
