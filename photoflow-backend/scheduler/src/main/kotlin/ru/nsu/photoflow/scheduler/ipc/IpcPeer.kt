@@ -64,9 +64,8 @@ internal class IpcPeer(
                 val bufferedReader = closer.register(BufferedReader(reader))
                 val writer = closer.register(OutputStreamWriter(outputStream))
                 val bufferedWriter = closer.register(BufferedWriter(writer))
-                val printWriter = closer.register(PrintWriter(bufferedWriter, true))
 
-                return IpcPeer(bufferedReader, printWriter, closer, messageHandler)
+                return IpcPeer(bufferedReader, bufferedWriter, closer, messageHandler)
             } catch (error: Throwable) {
                 try {
                     closer.close()
