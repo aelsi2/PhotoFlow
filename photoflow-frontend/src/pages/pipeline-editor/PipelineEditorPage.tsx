@@ -34,6 +34,8 @@ import { buildSavePipelineRequest } from "./lib/mapPipeline";
 
 import type {
   Edge,
+  EdgeChange,
+  NodeChange,
   OnConnect,
   OnEdgesChange,
   OnNodesChange,
@@ -56,6 +58,23 @@ type SaveFeedback = {
   message: string;
   payload: SavePipelineRequest;
 } | null;
+
+function extractChanges<T>(changeset: unknown): T[] {
+  if (Array.isArray(changeset)) return changeset as T[];
+  if (changeset && typeof changeset === "object") {
+    const obj = changeset as Record<string, unknown>;
+    if (Array.isArray(obj.changes)) return obj.changes as T[];
+    if (Array.isArray(obj.items)) return obj.items as T[];
+
+    const iterable = (changeset as { [Symbol.iterator]?: () => Iterator<T> })[
+      Symbol.iterator
+    ];
+    if (typeof iterable === "function") {
+      return Array.from(changeset as Iterable<T>);
+    }
+  }
+  return [];
+}
 
 export const PipelineEditorPage = () => {
   const { pipelineId } = editorRouteApi.useParams();
@@ -149,12 +168,25 @@ export const PipelineEditorPage = () => {
 
   const onNodesChange: OnNodesChange<AppNode> = useCallback((changes) => {
     setBlocks((nodesSnapshot) => changes.applyTo(nodesSnapshot));
-    setIsDirty(true);
+    const items = extractChanges<NodeChange<AppNode>>(changes);
+    const hasMeaningfulChange =
+      items.length === 0 ||
+      items.some(
+        (change) => change.type !== "select" && change.type !== "dimensions",
+      );
+    if (hasMeaningfulChange) {
+      setIsDirty(true);
+    }
   }, []);
 
   const onEdgesChange: OnEdgesChange = useCallback((changes) => {
     setEdges((edgesSnapshot) => changes.applyTo(edgesSnapshot));
-    setIsDirty(true);
+    const items = extractChanges<EdgeChange<Edge>>(changes);
+    const hasMeaningfulChange =
+      items.length === 0 || items.some((change) => change.type !== "select");
+    if (hasMeaningfulChange) {
+      setIsDirty(true);
+    }
   }, []);
 
   const onConnect: OnConnect = useCallback((params) => {
@@ -201,18 +233,13 @@ export const PipelineEditorPage = () => {
         if (payload) {
           setFeedback({
             kind: "success",
-            title: `Saved (v${nextVersion})`,
+            title: "Saved",
             message: `PUT /api/v1/pipelines/${pipelineId} succeeded`,
             payload,
           });
         }
 
-        void Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: [getPipelineByIdQueryKey],
-          }),
-          queryClient.invalidateQueries({ queryKey: [getPipelinesQueryKey] }),
-        ]);
+        void queryClient.invalidateQueries({ queryKey: [getPipelinesQueryKey] });
       },
       onError: (error) => {
         const payload = lastPayloadRef.current;
@@ -291,7 +318,6 @@ export const PipelineEditorPage = () => {
 
             <Panel position="top-right">
               <Group gap="xs" bg="dark.7" p="xs" style={{ borderRadius: 8 }}>
-                <Badge variant="light">v{version}</Badge>
                 {isDirty && (
                   <Badge color="yellow" variant="light">
                     unsaved
