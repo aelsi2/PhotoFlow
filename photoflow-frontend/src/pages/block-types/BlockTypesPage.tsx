@@ -125,7 +125,7 @@ export const BlockTypesPage = () => {
                   loading={
                     deleteblockTypeMutation.isPending &&
                     +deleteblockTypeMutation.variables?.path.id ===
-                    blockType.id.id
+                      blockType.id.id
                   }
                   disabled={deleteblockTypeMutation.isPending}
                   onClick={() =>
