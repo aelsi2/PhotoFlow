@@ -8,7 +8,7 @@ const blockTypes: BlockType[] = [
   {
     id: {
       type: "builtin",
-      builtinId: "IMPORT"
+      builtinId: "IMPORT",
     },
     version: 1,
     signature: {
@@ -19,9 +19,9 @@ const blockTypes: BlockType[] = [
           label: "File",
           type: {
             pattern: {
-              type: "anyFile"
-            }
-          }
+              type: "anyFile",
+            },
+          },
         },
       ],
     },
