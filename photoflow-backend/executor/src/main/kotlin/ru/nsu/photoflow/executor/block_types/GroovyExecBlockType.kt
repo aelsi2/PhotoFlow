@@ -5,24 +5,24 @@ import kotlinx.coroutines.withContext
 import ru.nsu.photoflow.core.block_types.BlockType
 import ru.nsu.photoflow.core.block_types.GroovyBlockType
 import ru.nsu.photoflow.core.block_types.groovy.BlockScriptHost
-import ru.nsu.photoflow.core.block_types.groovy.BlockScriptHost.Companion.run
 import ru.nsu.photoflow.core.block_types.groovy.EmptyClosure
 import ru.nsu.photoflow.core.pipeline.BlockState
 import ru.nsu.photoflow.core.runs.events.LogSeverity
 import ru.nsu.photoflow.executor.BlockContext
 import ru.nsu.photoflow.executor.block_types.groovy.BlockRunBuilder
 import ru.nsu.photoflow.executor.cache.CacheKey
+import ru.nsu.photoflow.executor.cache.CacheKey.Companion.sha256
 import ru.nsu.photoflow.executor.events.ExecLoggerWriter
 import ru.nsu.photoflow.executor.model.Artifact
 
 class GroovyExecBlockType(private val compiledScript: BlockScriptHost.CompiledScript) :
     BlockType by GroovyBlockType(compiledScript), ExecBlockType {
+    private val blockHash = compiledScript.sha256()
 
-    override fun getAction(blockState: BlockState): ExecAction = GroovyExecAction(blockState, compiledScript)
+    override fun getAction(blockState: BlockState): ExecAction = GroovyExecAction(blockState)
 
-    private class GroovyExecAction(
+    private inner class GroovyExecAction(
         private val blockState: BlockState,
-        private val compiledScript: BlockScriptHost.CompiledScript
     ) : SimpleAction(requireNotNull(blockState.signature)) {
         override suspend fun runSingle(
             inputs: Map<String, Artifact>, context: BlockContext, instanceId: Int
@@ -30,6 +30,7 @@ class GroovyExecBlockType(private val compiledScript: BlockScriptHost.CompiledSc
             val outputKeys = signature.outputs.byKey.mapValues { (key, _) ->
                 CacheKey.forOutput(
                     key,
+                    blockHash,
                     context.blockId,
                     blockState.block.params,
                     inputs.mapValues { (_, value) -> value.cacheKey }

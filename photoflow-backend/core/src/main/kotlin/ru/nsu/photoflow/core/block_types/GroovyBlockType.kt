@@ -1,12 +1,6 @@
 package ru.nsu.photoflow.core.block_types
 
-import ru.nsu.photoflow.core.block_types.groovy.BlockInputsBuilder
-import ru.nsu.photoflow.core.block_types.groovy.BlockMetaBuilder
-import ru.nsu.photoflow.core.block_types.groovy.BlockOutputsBuilder
-import ru.nsu.photoflow.core.block_types.groovy.BlockParamsBuilder
-import ru.nsu.photoflow.core.block_types.groovy.BlockScriptHost
-import ru.nsu.photoflow.core.block_types.groovy.BlockScriptHost.Companion.run
-import ru.nsu.photoflow.core.block_types.groovy.EmptyClosure
+import ru.nsu.photoflow.core.block_types.groovy.*
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.signature.BlockSignature
 

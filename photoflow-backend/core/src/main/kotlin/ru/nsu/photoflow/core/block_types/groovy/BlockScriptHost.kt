@@ -4,12 +4,7 @@ import groovy.lang.Closure
 import groovy.lang.GroovyClassLoader
 import groovy.lang.Script
 import org.codehaus.groovy.control.CompilerConfiguration
-import ru.nsu.photoflow.core.block_types.BlockInputState
 import ru.nsu.photoflow.core.parameters.EnumType
-import ru.nsu.photoflow.core.parameters.ParamValueSet
-import ru.nsu.photoflow.core.signature.InputPortSet
-import ru.nsu.photoflow.core.signature.OutputPortSet
-import ru.nsu.photoflow.core.signature.ParamSchema
 import java.io.Writer
 
 class BlockScriptHost private constructor() {
@@ -67,7 +62,27 @@ class BlockScriptHost private constructor() {
         }
     }
 
-    typealias CompiledScript = Class<out ScriptBase>
+    class CompiledScript(
+        private val scriptClass: Class<out ScriptBase>,
+        val sourceCode: String,
+    ) {
+        fun run(
+            outWriter: Writer = Writer.nullWriter(),
+            errWriter: Writer = Writer.nullWriter(),
+        ): BlockScriptHost {
+            val host = BlockScriptHost()
+            activeHost.set(host)
+            try {
+                val script = scriptClass.getDeclaredConstructor().newInstance()
+                script.binding.setVariable("out", outWriter)
+                script.binding.setVariable("err", errWriter)
+                script.run()
+            } finally {
+                activeHost.remove()
+            }
+            return host
+        }
+    }
 
     companion object {
         private val activeHost = ThreadLocal<BlockScriptHost>()
@@ -82,25 +97,9 @@ class BlockScriptHost private constructor() {
             val loader = GroovyClassLoader(ScriptBase::class.java.classLoader, config)
 
             @Suppress("UNCHECKED_CAST")
-            val scriptClass = loader.parseClass(sourceCode) as CompiledScript
-            return scriptClass
-        }
-
-        fun CompiledScript.run(
-            outWriter: Writer = Writer.nullWriter(),
-            errWriter: Writer = Writer.nullWriter(),
-        ): BlockScriptHost {
-            val host = BlockScriptHost()
-            activeHost.set(host)
-            try {
-                val script = getDeclaredConstructor().newInstance()
-                script.binding.setVariable("out", outWriter)
-                script.binding.setVariable("err", errWriter)
-                script.run()
-            } finally {
-                activeHost.remove()
-            }
-            return host
+            val scriptClass = loader.parseClass(sourceCode) as Class<out ScriptBase>
+            val compiledScript = CompiledScript(scriptClass, sourceCode)
+            return compiledScript
         }
     }
 }

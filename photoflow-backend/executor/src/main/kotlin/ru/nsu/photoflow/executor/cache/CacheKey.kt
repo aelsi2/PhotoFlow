@@ -8,14 +8,9 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import ru.nsu.photoflow.core.artifact_types.FileType
 import ru.nsu.photoflow.core.artifact_types.FileType.Companion.toExtension
-import ru.nsu.photoflow.core.parameters.BoolValue
-import ru.nsu.photoflow.core.parameters.EnumValue
-import ru.nsu.photoflow.core.parameters.FilePathValue
-import ru.nsu.photoflow.core.parameters.ListValue
-import ru.nsu.photoflow.core.parameters.NumberValue
-import ru.nsu.photoflow.core.parameters.ParamValue
-import ru.nsu.photoflow.core.parameters.ParamValueSet
-import ru.nsu.photoflow.core.parameters.StringValue
+import ru.nsu.photoflow.core.block_types.BuiltinBlockTypeId
+import ru.nsu.photoflow.core.block_types.groovy.BlockScriptHost
+import ru.nsu.photoflow.core.parameters.*
 import ru.nsu.photoflow.executor.model.Artifact
 import java.io.OutputStream
 import java.nio.file.Path
@@ -77,6 +72,7 @@ data class CacheKey(
 
         fun forOutput(
             outputKey: String,
+            blockHash: ByteArray,
             blockId: UInt,
             params: ParamValueSet,
             inputs: Map<String, CacheKey>
@@ -84,6 +80,8 @@ data class CacheKey(
             val digest = makeDigest()
 
             digest.updateInt(OUT_MAGIC)
+            digest.updateInt(blockHash.size)
+            digest.update(blockHash)
             digest.updateInt(blockId.toInt())
             digest.updateString(outputKey)
 
@@ -101,6 +99,12 @@ data class CacheKey(
 
             return CacheKey(digest.digest())
         }
+
+        fun BuiltinBlockTypeId.sha256(version: Int = 1): ByteArray =
+            makeDigest().digest("builtin:$name:v$version".toByteArray(Charsets.UTF_8))
+
+        fun BlockScriptHost.CompiledScript.sha256(): ByteArray =
+            makeDigest().digest("user:$sourceCode".toByteArray(Charsets.UTF_8))
 
         private fun MessageDigest.updateInt(value: Int) {
             update(

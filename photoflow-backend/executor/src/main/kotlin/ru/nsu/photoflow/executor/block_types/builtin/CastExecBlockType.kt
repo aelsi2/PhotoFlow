@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.nsu.photoflow.core.artifact_types.FileType
 import ru.nsu.photoflow.core.block_types.BlockType
+import ru.nsu.photoflow.core.block_types.BuiltinBlockTypeId
 import ru.nsu.photoflow.core.block_types.builtin.CastBlockType
 import ru.nsu.photoflow.core.parameters.EnumValue
 import ru.nsu.photoflow.core.pipeline.BlockState
@@ -11,9 +12,12 @@ import ru.nsu.photoflow.executor.BlockContext
 import ru.nsu.photoflow.executor.block_types.ExecBlockType
 import ru.nsu.photoflow.executor.block_types.SimpleAction
 import ru.nsu.photoflow.executor.cache.CacheKey
+import ru.nsu.photoflow.executor.cache.CacheKey.Companion.sha256
 import ru.nsu.photoflow.executor.model.Artifact
 
 object CastExecBlockType : BlockType by CastBlockType, ExecBlockType {
+    private val blockHash = BuiltinBlockTypeId.CAST.sha256()
+
     override fun getAction(blockState: BlockState) = object : SimpleAction(requireNotNull(blockState.signature)) {
         override suspend fun runSingle(
             inputs: Map<String, Artifact>,
@@ -27,6 +31,7 @@ object CastExecBlockType : BlockType by CastBlockType, ExecBlockType {
             val outKey = CacheKey.forOutput(
                 outputKey = "out",
                 blockId = block.id,
+                blockHash = blockHash,
                 params = block.params,
                 inputs = mapOf("in" to inFile.cacheKey)
             )
