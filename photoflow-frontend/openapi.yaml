@@ -8,8 +8,81 @@ servers:
 tags:
   - name: Pipelines
   - name: Block types
+  - name: Runs
+  - name: Solver
 
 paths:
+  /api/v1/solver/find:
+    post:
+      tags: [Solver]
+      operationId: findPipelines
+      summary: Find pipeline strategies
+      description: |
+        Searches the current catalog for a single built-in input file and a file output with all requested tags.
+        Group import and export are unavailable. Cast only narrows the input type and cannot convert files.
+        Each transformation needs one required input and either defaults or enum choices for its parameters.
+        The solver evaluates dynamic outputs with the connected input and default parameter values.
+        Trusted Groovy signatures may run during search. No pipeline is saved.
+        Success includes zero or more dropdowns. A truncated success may omit alternatives.
+        Without a plan, impossible means no supported path and truncated means a search limit was reached.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FindPipelinesRequest" }
+            example:
+              inputType: { type: builtin, builtinId: RAW }
+              outputType: { type: builtin, builtinId: JPEG }
+              outputTags: [sharpened]
+      responses:
+        "200":
+          description: A temporary strategy or an explanation
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SolverPlan"
+                  - $ref: "#/components/schemas/NoPlan"
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/InferenceUnavailable" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/solver/build:
+    post:
+      tags: [Solver]
+      operationId: buildPipeline
+      summary: Build an unsaved pipeline from a strategy
+      description: |
+        Select one option ID per dropdown, in any order. Omit selectedOptionIds for a single path.
+        Plans are local to the server process, expire after 15 minutes and may be evicted after 64 plans.
+        Add name and optionally directory to the returned graph and POST it to /api/v1/pipelines.
+        The draft includes Import and Export. For transformations, Cast specifies the imported file type.
+        Supply path and outputPath at launch unless a default is set. This request performs no file conversion.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BuildPipelineRequest" }
+      responses:
+        "200":
+          description: Validated draft ready for naming
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PipelineDraft" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "404":
+          description: Plan missing or expired. Repeat the search.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: Block catalog changed. Repeat the search.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/InferenceUnavailable" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /api/v1/pipelines:
     get:
       tags: [Pipelines]
@@ -64,6 +137,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/InferenceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -150,6 +225,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/InferenceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
     delete:
@@ -170,6 +247,11 @@ paths:
       responses:
         "204":
           description: Pipeline deleted
+        "409":
+          description: The pipeline has queued or running jobs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "400":
           description: Pipeline ID is not an integer
           content:
@@ -287,7 +369,9 @@ paths:
         Supply the full trusted Groovy source, including a run section. The server stores it
         verbatim and derives the initial signature with empty inputs and parameters.
         Top-level code and signature builders execute during validation. The run body is
-        reserved for execution. The worker has access to host resources.
+        reserved for execution. Only submit trusted scripts. Groovy runs in the server JVM
+        with server permissions. A timeout requests interruption but cannot guarantee termination.
+        Syntax errors include a line and column when available.
         If previously valid pipelines would break, retry with the same version and confirm=true.
       operationId: saveBlockType
       requestBody:
@@ -312,6 +396,8 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/InferenceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
     delete:
@@ -336,7 +422,9 @@ paths:
     post:
       tags: [Block types]
       summary: Resolve output types by port key
-      description: Both built-in and Groovy types resolve outputs using the supplied parameters and input types.
+      description: >-
+        Both built-in and Groovy types resolve outputs using the supplied parameters and input types.
+        Groovy signature evaluation runs on a server thread and requires trusted scripts.
       operationId: inferBlockType
       requestBody:
         description: Block type ID, instance ID and current parameter values and input types.
@@ -358,11 +446,338 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/InferenceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/v1/pipelines/{id}/runs:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Saved pipeline ID
+        schema: { type: integer, minimum: 1, maximum: 2147483647 }
+    post:
+      tags: [Runs]
+      operationId: createRun
+      summary: Queue a pipeline run
+      description: |
+        Snapshots the current graph and referenced Groovy scripts. Supply trusted input only.
+        Send {} to use pipeline defaults. Each required parameter without a default needs a value.
+        The executor runs asynchronously. Follow Location for progress and the final outcome.
+        If snapshot preparation or queue submission fails after the run is created,
+        the run is recorded as ERROR. Interrupted runs are marked ERROR on server restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                parameters: { $ref: "#/components/schemas/ParamValueSet" }
+            example: { parameters: {} }
+      responses:
+        "202":
+          description: Queued for execution
+          headers:
+            Location:
+              description: Run details URL
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunSummary" }
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/RunResourceMissing"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    get:
+      tags: [Runs]
+      operationId: getPipelineRuns
+      summary: List runs of a saved pipeline
+      description: Lists pending and running jobs first, newest first within each group. An unused pipeline returns an empty list.
+      responses:
+        "200":
+          $ref: "#/components/responses/RunHistory"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/RunResourceMissing"
+  /api/v1/runs:
+    get:
+      tags: [Runs]
+      operationId: listRuns
+      summary: List runs across pipelines
+      description: Lists active runs first, then completed runs, including history for deleted pipelines.
+      parameters:
+        - name: active
+          in: query
+          description: True selects PENDING and RUNNING. False selects terminal runs. Omit for all runs.
+          schema: { type: boolean }
+      responses:
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "200":
+          $ref: "#/components/responses/RunHistory"
+  /api/v1/runs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/RunId"
+    get:
+      tags: [Runs]
+      operationId: getRun
+      summary: Inspect a run
+      description: Returns the original graph, effective parameter values and latest counters keyed by block ID.
+      responses:
+        "200":
+          description: Run details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunResponse" }
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/RunResourceMissing"
+  /api/v1/runs/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/RunId"
+    post:
+      tags: [Runs]
+      operationId: cancelRun
+      summary: Request cancellation
+      description: Cancellation is asynchronous. Check the final status to see whether execution finished first.
+      responses:
+        "202":
+          description: Cancellation requested
+        "409":
+          description: Run already finished
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/RunResourceMissing"
+  /api/v1/runs/{id}/logs:
+    parameters:
+      - $ref: "#/components/parameters/RunId"
+    get:
+      tags: [Runs]
+      operationId: getRunLogs
+      summary: Read saved log entries
+      description: Returns logs in delivery order. Omit blockId to include pipeline-level messages.
+      parameters:
+        - name: blockId
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 4294967295 }
+      responses:
+        "200":
+          description: Matching log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RunLog" }
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/RunResourceMissing"
+  /api/v1/runs/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/RunId"
+    get:
+      tags: [Runs]
+      operationId: streamRunEvents
+      summary: Replay and follow run events
+      description: |
+        Each SSE message has a numeric id and JSON data. The type field is pipelineStatus,
+        blockStatus or log. Reconnect with Last-Event-ID to resume after the last received event.
+        Final blockStatus updates clear running and queued counters before the terminal pipelineStatus.
+        The stream closes after a terminal pipelineStatus. Close the EventSource on the client too.
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        "200":
+          description: Event stream with RunEvent JSON in each data field
+          content:
+            text/event-stream:
+              schema: { type: string }
+              example: |
+                id: 1
+                data: {"type":"pipelineStatus","runId":1,"status":"RUNNING","timestampMs":1700000000000}
+
+        "204":
+          description: Finished run with no further events
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/RunResourceMissing"
+
 components:
+  parameters:
+    RunId:
+      name: id
+      in: path
+      required: true
+      description: Run ID
+      schema: { type: integer, minimum: 1, maximum: 2147483647 }
   schemas:
+    FindPipelinesRequest:
+      type: object
+      additionalProperties: false
+      required: [inputType, outputType]
+      properties:
+        inputType: { $ref: "#/components/schemas/ArtifactPattern" }
+        outputType: { $ref: "#/components/schemas/ArtifactPattern" }
+        outputTags:
+          type: array
+          items: { type: string, pattern: '\S' }
+          default: []
+    SolverPlan:
+      type: object
+      required: [status, planId, choices, truncated]
+      properties:
+        status: { type: string, const: success }
+        planId: { type: string, format: uuid }
+        choices:
+          type: array
+          items: { $ref: "#/components/schemas/SolverChoice" }
+        truncated: { type: boolean }
+    SolverChoice:
+      type: object
+      required: [description, options]
+      properties:
+        description: { type: string }
+        options:
+          type: array
+          minItems: 2
+          items: { $ref: "#/components/schemas/ChoiceOption" }
+    ChoiceOption:
+      type: object
+      required: [id, description]
+      properties:
+        id: { type: integer, minimum: 1 }
+        description: { type: string }
+    NoPlan:
+      type: object
+      required: [status, reason]
+      properties:
+        status: { type: string, enum: [impossible, truncated] }
+        reason: { type: string }
+    BuildPipelineRequest:
+      type: object
+      additionalProperties: false
+      required: [planId]
+      properties:
+        planId: { type: string, format: uuid }
+        selectedOptionIds:
+          type: array
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+          default: []
+        inputPath:
+          type: [string, "null"]
+          description: Optional default input path on the executor host. Its extension must match inputType.
+    PipelineDraft:
+      allOf:
+        - $ref: "#/components/schemas/PipelineGraph"
+      required: [parameters, blocks, connections]
+      unevaluatedProperties: false
+    RunState:
+      type: string
+      enum: [PENDING, RUNNING, FINISHED, ERROR, CANCELLED, INVALID]
+    RunSummary:
+      type: object
+      required:
+        [id, pipelineId, version, status, createdAt, startedAt, finishedAt]
+      properties:
+        id: { type: integer, minimum: 1 }
+        pipelineId: { type: integer, minimum: 1 }
+        version:
+          { type: integer, minimum: 1, description: Pipeline version at launch }
+        status: { $ref: "#/components/schemas/RunState" }
+        createdAt:
+          {
+            type: integer,
+            format: int64,
+            description: Submission time in Unix milliseconds,
+          }
+        startedAt:
+          {
+            type: [integer, "null"],
+            format: int64,
+            description: Start time in Unix milliseconds,
+          }
+        finishedAt:
+          {
+            type: [integer, "null"],
+            format: int64,
+            description: Terminal event time in Unix milliseconds,
+          }
+    RunResponse:
+      type: object
+      required: [run, pipeline, parameters, blocks]
+      properties:
+        run: { $ref: "#/components/schemas/RunSummary" }
+        pipeline: { $ref: "#/components/schemas/PipelineResponse" }
+        parameters: { $ref: "#/components/schemas/ParamValueSet" }
+        blocks:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/BlockStatus" }
+    BlockStatus:
+      description: Completed runs have zero queued and running instances, including after cancellation or failure.
+      type: object
+      required: [numQueued, numFinished, numRunning, numCached, errored]
+      properties:
+        numQueued: { type: integer }
+        numFinished: { type: integer }
+        numRunning: { type: integer }
+        numCached: { type: integer }
+        errored: { type: boolean }
+    RunLog:
+      type: object
+      required:
+        [runId, blockId, blockInstanceId, severity, message, timestampMs]
+      properties:
+        runId: { type: integer }
+        blockId: { type: [integer, "null"] }
+        blockInstanceId: { type: [integer, "null"] }
+        severity: { type: string, enum: [DEBUG, INFO, WARN, ERROR] }
+        message: { type: string }
+        timestampMs: { type: integer, format: int64 }
+    RunEvent:
+      oneOf:
+        - type: object
+          required: [type, runId, status, timestampMs]
+          properties:
+            type: { const: pipelineStatus }
+            runId: { type: integer }
+            status:
+              {
+                type: string,
+                enum: [RUNNING, FINISHED, ERROR, CANCELLED, INVALID],
+              }
+            timestampMs: { type: integer, format: int64 }
+        - type: object
+          required: [type, runId, blockId, blockStatus, timestampMs]
+          properties:
+            type: { const: blockStatus }
+            runId: { type: integer }
+            blockId: { type: integer }
+            blockStatus: { $ref: "#/components/schemas/BlockStatus" }
+            timestampMs: { type: integer, format: int64 }
+        - allOf:
+            - $ref: "#/components/schemas/RunLog"
+            - type: object
+              required: [type]
+              properties:
+                type: { const: log }
     SavePipelineRequest:
       description: Full replacement including name changes. Send null for no directory.
       allOf:
@@ -382,11 +797,16 @@ components:
       unevaluatedProperties: false
       example: { name: Resize and watermark }
     PipelineData:
+      allOf:
+        - $ref: "#/components/schemas/PipelineGraph"
       type: object
       required: [name]
       properties:
         name: { type: string, minLength: 1, pattern: '\S' }
         directory: { type: [string, "null"] }
+    PipelineGraph:
+      type: object
+      properties:
         parameters:
           type: array
           items: { $ref: "#/components/schemas/PipelineParameter" }
@@ -847,6 +1267,24 @@ components:
           description: Human-readable error message
           example: Pipeline with id=42 not found
   responses:
+    RunResourceMissing:
+      description: Pipeline or run not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    RunHistory:
+      description: Active runs first, then terminal runs. Each group is sorted by descending run ID.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "#/components/schemas/RunSummary" }
+    InferenceUnavailable:
+      description: All inference threads are busy or a Groovy signature took longer than 5 seconds.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          example: { message: Block signature evaluation timed out }
     InvalidRequest:
       description: Invalid request
       content:
