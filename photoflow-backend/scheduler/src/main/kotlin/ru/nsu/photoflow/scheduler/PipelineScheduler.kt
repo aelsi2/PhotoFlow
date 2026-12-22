@@ -11,6 +11,7 @@ import ru.nsu.photoflow.core.runs.events.RunStatusUpdate
 import ru.nsu.photoflow.scheduler.commands.CancelCommand
 import ru.nsu.photoflow.scheduler.commands.ScheduleCommand
 import ru.nsu.photoflow.scheduler.events.ExecutorError
+import ru.nsu.photoflow.scheduler.events.ExecutorErrorKind
 import ru.nsu.photoflow.scheduler.events.ExecutorRunEvent
 import ru.nsu.photoflow.scheduler.ipc.ExecutorClient
 import java.util.concurrent.TimeUnit
@@ -78,42 +79,63 @@ class PipelineScheduler(
         }
     }
 
-    private suspend fun runWorker(index: Int) = coroutineScope {
-        while (true) {
-            val runningIds = HashSet<UInt>()
-            val semaphore = Semaphore(maxRunsPerWorker)
+    private suspend fun runWorker(index: Int) {
+        while (currentCoroutineContext().isActive) {
+            try {
+                runWorkerProcess(index)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                workerErrorReporter.report(
+                    ExecutorError(
+                        ExecutorErrorKind.INTERNAL_ERROR,
+                        "Worker $index crashed: ${error.message ?: error.toString()}"
+                    )
+                )
+            }
+            delay(500.milliseconds)
+        }
+    }
 
-            val process = withContext(Dispatchers.IO) { workerCommandBuilder().start() }
-            val stderrThread = thread(isDaemon = true, name = "executor-$index-stderr") {
-                process.errorStream.bufferedReader().useLines { lines ->
-                    lines.forEach { System.err.println("[executor-$index] $it") }
+    private suspend fun runWorkerProcess(index: Int) = coroutineScope {
+        val runningIds = HashSet<UInt>()
+        val semaphore = Semaphore(maxRunsPerWorker)
+
+        val process = withContext(Dispatchers.IO) { workerCommandBuilder().start() }
+        val stderrThread = thread(isDaemon = true, name = "executor-$index-stderr") {
+            process.errorStream.bufferedReader().useLines { lines ->
+                lines.forEach { System.err.println("[executor-$index] $it") }
+            }
+        }
+
+        val client = ExecutorClient(
+            inputStream = process.inputStream,
+            outputStream = process.outputStream,
+            eventHandler = { _, event ->
+                when (event) {
+                    is ExecutorRunEvent -> {
+                        val runEvent = event.runEvent
+                        if (runEvent is RunStatusUpdate && runEvent.status.isTerminal) {
+                            synchronized(stateLock) {
+                                runningIds.remove(runEvent.runId)
+                                scheduledIds.remove(runEvent.runId)
+                                cancelledIds.remove(runEvent.runId)
+                            }
+                            semaphore.release()
+                        }
+                        runEventReporter.report(runEvent)
+                    }
+
+                    is ExecutorError -> workerErrorReporter.report(event)
                 }
             }
+        )
 
-            val client = ExecutorClient(
-                inputStream = process.inputStream,
-                outputStream = process.outputStream,
-                eventHandler = { _, event ->
-                    when (event) {
-                        is ExecutorRunEvent -> {
-                            val runEvent = event.runEvent
-                            if (runEvent is RunStatusUpdate && runEvent.status.isTerminal) {
-                                synchronized(stateLock) {
-                                    runningIds.remove(runEvent.runId)
-                                    scheduledIds.remove(runEvent.runId)
-                                    cancelledIds.remove(runEvent.runId)
-                                }
-                                semaphore.release()
-                            }
-                            runEventReporter.report(runEvent)
-                        }
+        var scheduleJob: Job? = null
+        var cancelJob: Job? = null
 
-                        is ExecutorError -> workerErrorReporter.report(event)
-                    }
-                }
-            )
-
-            val scheduleJob = launch {
+        try {
+            scheduleJob = launch {
                 while (true) {
                     semaphore.acquire()
                     val command = scheduleQueue.receive()
@@ -136,7 +158,7 @@ class PipelineScheduler(
                 }
             }
 
-            val cancelJob = launch {
+            cancelJob = launch {
                 cancelFlow.collect { command ->
                     synchronized(stateLock) {
                         if (command.runId in runningIds) {
@@ -147,29 +169,25 @@ class PipelineScheduler(
                 }
             }
 
-            try {
-                client.use { it.run() }
-            } finally {
-                scheduleJob.cancel()
-                cancelJob.cancel()
+            client.use { it.run() }
+        } finally {
+            scheduleJob?.cancel()
+            cancelJob?.cancel()
 
-                val orphanedIds = synchronized(stateLock) {
-                    scheduledIds.removeAll(runningIds)
-                    cancelledIds.removeAll(runningIds)
-                    runningIds.toList()
-                }
-                for (runId in orphanedIds) {
-                    runEventReporter.report(RunStatusUpdate(runId, RunStatus.ERROR))
-                }
-                withContext(Dispatchers.IO + NonCancellable) {
-                    if (!process.waitFor(5, TimeUnit.SECONDS)) {
-                        process.destroyForcibly()
-                    }
-                    stderrThread.interrupt()
-                }
+            val orphanedIds = synchronized(stateLock) {
+                scheduledIds.removeAll(runningIds)
+                cancelledIds.removeAll(runningIds)
+                runningIds.toList()
             }
-
-            delay(500.milliseconds)
+            for (runId in orphanedIds) {
+                runEventReporter.report(RunStatusUpdate(runId, RunStatus.ERROR))
+            }
+            withContext(Dispatchers.IO + NonCancellable) {
+                if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                    process.destroyForcibly()
+                }
+                stderrThread.interrupt()
+            }
         }
     }
 }
