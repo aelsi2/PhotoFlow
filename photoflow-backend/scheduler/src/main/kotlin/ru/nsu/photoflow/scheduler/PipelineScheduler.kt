@@ -34,7 +34,9 @@ class PipelineScheduler(
         onBufferOverflow = BufferOverflow.SUSPEND,
         extraBufferCapacity = 100
     )
-    private val runningIds = HashSet<UInt>()
+    private val scheduledIds = HashSet<UInt>()
+    private val cancelledIds = HashSet<UInt>()
+    private val stateLock = Any()
 
     /**
      * Spawns [workerCount] of worker processes. Cancelling this coroutine will kill the processes.
@@ -52,12 +54,12 @@ class PipelineScheduler(
      * The pipeline begins executing when an available worker picks it up from the queue.
      */
     fun schedule(command: ScheduleCommand) {
-        synchronized(runningIds) {
-            check(command.runId !in runningIds) {
+        synchronized(stateLock) {
+            check(command.runId !in scheduledIds) {
                 "Run ${command.runId} is already active"
             }
             scheduleQueue.trySend(command)
-            runningIds.add(command.runId)
+            scheduledIds.add(command.runId)
         }
     }
 
@@ -65,14 +67,20 @@ class PipelineScheduler(
      * Cancels a started pipeline run.
      */
     fun cancel(runId: UInt) {
-        check(cancelFlow.tryEmit(CancelCommand(runId))) {
-            "Cancellation message buffer overflow"
+        synchronized(stateLock) {
+            if (runId !in scheduledIds) {
+                return
+            }
+            check(cancelFlow.tryEmit(CancelCommand(runId))) {
+                "Cancellation message buffer overflow"
+            }
+            cancelledIds.add(runId)
         }
     }
 
     private suspend fun runWorker(index: Int) = coroutineScope {
         while (true) {
-            val ownedRunningIds = HashSet<UInt>()
+            val runningIds = HashSet<UInt>()
             val semaphore = Semaphore(maxRunsPerWorker)
 
             val process = withContext(Dispatchers.IO) { workerCommandBuilder().start() }
@@ -90,11 +98,10 @@ class PipelineScheduler(
                         is ExecutorRunEvent -> {
                             val runEvent = event.runEvent
                             if (runEvent is RunStatusUpdate && runEvent.status.isTerminal) {
-                                synchronized(ownedRunningIds) {
-                                    ownedRunningIds.remove(runEvent.runId)
-                                }
-                                synchronized(runningIds) {
+                                synchronized(stateLock) {
                                     runningIds.remove(runEvent.runId)
+                                    scheduledIds.remove(runEvent.runId)
+                                    cancelledIds.remove(runEvent.runId)
                                 }
                                 semaphore.release()
                             }
@@ -110,17 +117,30 @@ class PipelineScheduler(
                 while (true) {
                     semaphore.acquire()
                     val command = scheduleQueue.receive()
-                    synchronized(ownedRunningIds) {
-                        ownedRunningIds.add(command.runId)
-                        client.sendCommand(command)
+                    val runId = command.runId
+                    val cancelled = synchronized(stateLock) {
+                        if (cancelledIds.contains(runId)) {
+                            scheduledIds.remove(runId)
+                            cancelledIds.remove(runId)
+                            true
+                        } else {
+                            runningIds.add(runId)
+                            client.sendCommand(command)
+                            false
+                        }
+                    }
+                    if (cancelled) {
+                        runEventReporter.report(RunStatusUpdate(runId, RunStatus.CANCELLED))
+                        semaphore.release()
                     }
                 }
             }
 
             val cancelJob = launch {
                 cancelFlow.collect { command ->
-                    synchronized(ownedRunningIds) {
-                        if (command.runId in ownedRunningIds) {
+                    synchronized(stateLock) {
+                        if (command.runId in runningIds) {
+                            cancelledIds.remove(command.runId)
                             client.sendCommand(command)
                         }
                     }
@@ -133,13 +153,13 @@ class PipelineScheduler(
                 scheduleJob.cancel()
                 cancelJob.cancel()
 
-                synchronized(ownedRunningIds) {
-                    synchronized(runningIds) {
-                        runningIds.removeAll(ownedRunningIds)
-                    }
-                    for (runId in ownedRunningIds) {
-                        runEventReporter.report(RunStatusUpdate(runId, RunStatus.ERROR))
-                    }
+                val orphanedIds = synchronized(stateLock) {
+                    scheduledIds.removeAll(runningIds)
+                    cancelledIds.removeAll(runningIds)
+                    runningIds.toList()
+                }
+                for (runId in orphanedIds) {
+                    runEventReporter.report(RunStatusUpdate(runId, RunStatus.ERROR))
                 }
                 withContext(Dispatchers.IO + NonCancellable) {
                     if (!process.waitFor(5, TimeUnit.SECONDS)) {
