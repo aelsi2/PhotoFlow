@@ -1,19 +1,19 @@
-export type ParsedParam = {
+export interface ParsedParam {
   kind: string;
   name: string;
   display?: string;
   extra?: string;
-};
+}
 
-export type ParsedPort = {
+export interface ParsedPort {
   name: string;
   display?: string;
   typeExpr?: string;
   tags: string[];
   conditional?: boolean;
-};
+}
 
-export type ParsedBlockSpec = {
+export interface ParsedBlockSpec {
   name?: string;
   isRoot?: boolean;
   params: ParsedParam[];
@@ -22,7 +22,7 @@ export type ParsedBlockSpec = {
   hasConditionalInputs: boolean;
   enums: string[];
   hasRunBlock: boolean;
-};
+}
 
 export const INITIAL_SCRIPT = `blockType {
     name "Scale Image (ImageMagick)"
@@ -108,7 +108,9 @@ function parseParamsBlock(body: string | null): ParsedParam[] {
     const minVal = /min\(([^)]+)\)/.exec(rest)?.[1]?.trim();
     const maxVal = /max\(([^)]+)\)/.exec(rest)?.[1]?.trim();
     const range = /range\(([^)]+)\)/.exec(rest)?.[1]?.trim();
-    const defVal = /(?:default|defaultValue)\(([^)]+)\)/.exec(rest)?.[1]?.trim();
+    const defVal = /(?:default|defaultValue)\(([^)]+)\)/
+      .exec(rest)?.[1]
+      ?.trim();
     const variants = /variants\(([^)]+)\)/.exec(rest)?.[1]?.trim();
     const type = /type\(([^)]+)\)/.exec(rest)?.[1]?.trim();
 
