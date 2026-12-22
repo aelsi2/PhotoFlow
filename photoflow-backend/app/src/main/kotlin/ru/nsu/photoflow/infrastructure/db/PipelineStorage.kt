@@ -17,13 +17,8 @@ internal fun emptyPipelineData(name: String) = PipelineData(name, null, ParamSch
 
 fun initializePipelineStorage(database: Database): PipelineFiles =
     transaction(database) {
-        SchemaUtils.create(PipelinesTable)
-        val dbFile =
-            exec("PRAGMA database_list") { rows ->
-                check(rows.next())
-                rows.getString("file")
-            }
-        check(!dbFile.isNullOrBlank()) { "Pipeline storage requires a file-backed SQLite database" }
+        SchemaUtils.create(PipelinesTable, BlockTypesTable)
+        val dbFile = databaseFile()
         val files = PipelineFiles(Path.of("$dbFile.pipelines"))
         migratePipelines(files)
         files
@@ -39,4 +34,14 @@ private fun JdbcTransaction.migratePipelines(files: PipelineFiles) {
         val key = PipelineKey(row[PipelinesTable.id].value.toUInt(), 1u)
         publish(files, Pipeline(key, emptyPipelineData(row[PipelinesTable.name])))
     }
+}
+
+internal fun JdbcTransaction.databaseFile(): String {
+    val dbFile =
+        exec("PRAGMA database_list") { rows ->
+            check(rows.next())
+            rows.getString("file")
+        }
+    check(!dbFile.isNullOrBlank()) { "Pipeline storage requires a file-backed SQLite database" }
+    return dbFile
 }
