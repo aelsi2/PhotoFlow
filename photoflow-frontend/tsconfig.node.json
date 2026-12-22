@@ -24,6 +24,6 @@
     "vite.config.ts",
     "apicraft.config.ts",
     "mock-server.config.ts",
-    "mock-requests"
+    "mock"
   ]
 }
