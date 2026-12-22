@@ -173,7 +173,7 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
             Files.walk(directory).use { walk ->
                 walk.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
             }
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
         }
     }
 

@@ -32,7 +32,7 @@ class ExecPipeline(
                 eventReporter.report(RunStatusUpdate(runId, RunStatus.CANCELLED))
             }
             throw cancel
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             pipelineContext.run {
                 eventReporter.report(RunStatusUpdate(runId, RunStatus.ERROR))
             }

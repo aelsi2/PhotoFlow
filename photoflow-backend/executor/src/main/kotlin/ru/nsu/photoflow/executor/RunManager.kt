@@ -53,7 +53,7 @@ class RunManager(
                     }
                 }
             }
-        } catch (error: Throwable) {
+        } catch (error: Exception) {
             server.sendError(ExecutorErrorKind.INTERNAL_ERROR, error.message ?: error.toString())
             throw error
         }
@@ -104,7 +104,7 @@ class RunManager(
         } catch (_: CancellationException) {
             eventReporter.report(RunStatusUpdate(runId, RunStatus.CANCELLED))
             return@launch
-        } catch (error: Throwable) {
+        } catch (error: Exception) {
             pipelineLogger.log(LogSeverity.ERROR, "Could not start pipeline: ${error.message}")
             eventReporter.report(RunStatusUpdate(runId, RunStatus.INVALID))
             return@launch
@@ -113,7 +113,7 @@ class RunManager(
             execPipeline.run()
         } catch (_: CancellationException) {
             // Cancellation already reported pipeline
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             // Error already logged by pipeline
         }
     }

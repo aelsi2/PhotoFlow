@@ -46,7 +46,7 @@ suspend fun main(args: Array<String>) {
         CommandLineArgs.printHelp()
         exitProcess(1)
     } catch (error: Throwable) {
-        System.err.println("Error:\n${error.message}")
+        System.err.println("Fatal error:\n${error.message}")
         exitProcess(1)
     }
 }
@@ -72,7 +72,7 @@ private suspend fun runIpc(args: CommandLineArgs): Int {
         }
     } catch (_: CancellationException) {
         return 0
-    } catch (error: Throwable) {
+    } catch (error: Exception) {
         System.err.println("Error:\n${error.message}")
         return 1
     }
@@ -100,7 +100,7 @@ private suspend fun runSingle(args: CommandLineArgs): Int {
         val processDispatcher = Dispatchers.IO.limitedParallelism(args.nJobs)
         val builder = ExecPipelineBuilder(eventReporter, processDispatcher)
         builder.build(pipeline.pipeline, params, userTypeRegistry, runId)
-    } catch (error: Throwable) {
+    } catch (error: Exception) {
         pipelineLogger.log(LogSeverity.ERROR, "Could not start pipeline: ${error.message}")
         eventReporter.report(RunStatusUpdate(runId, RunStatus.INVALID))
         return 1
@@ -109,7 +109,7 @@ private suspend fun runSingle(args: CommandLineArgs): Int {
         execPipeline.run()
     } catch (_: CancellationException) {
         return 0
-    } catch (_: Throwable) {
+    } catch (_: Exception) {
         // Error should already be logged by the pipeline
         return 1
     }
