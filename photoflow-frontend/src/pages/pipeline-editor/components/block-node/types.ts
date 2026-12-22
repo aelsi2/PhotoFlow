@@ -1,9 +1,13 @@
 import type { Node } from "@xyflow/react";
 
-import type { BlockDefinition } from "@/_generated/api";
+import type { BlockDefinition, ParamValue } from "@/_generated/api";
 
-interface BlockNodeData extends Record<string, unknown> {
+export type BlockParamValues = Record<string, ParamValue>;
+
+export interface BlockNodeData extends Record<string, unknown> {
+  blockId: number;
   blockType: BlockDefinition;
+  paramValues: BlockParamValues;
 }
 
 export type BlockNodeType = Node<BlockNodeData, "block">;
