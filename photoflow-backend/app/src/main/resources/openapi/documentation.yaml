@@ -9,8 +9,80 @@ tags:
   - name: Pipelines
   - name: Block types
   - name: Runs
+  - name: Solver
 
 paths:
+  /api/v1/solver/find:
+    post:
+      tags: [Solver]
+      operationId: findPipelines
+      summary: Find pipeline strategies
+      description: |
+        Searches the current catalog for a single built-in input file and a file output with all requested tags.
+        Group import and export are unavailable. Cast only narrows the input type and cannot convert files.
+        Each transformation needs one required input and either defaults or enum choices for its parameters.
+        The solver evaluates dynamic outputs with the connected input and default parameter values.
+        Trusted Groovy signatures may run during search. No pipeline is saved.
+        Success includes zero or more dropdowns. A truncated success may omit alternatives.
+        Without a plan, impossible means no supported path and truncated means a search limit was reached.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FindPipelinesRequest"}
+            example:
+              inputType: {type: builtin, builtinId: RAW}
+              outputType: {type: builtin, builtinId: JPEG}
+              outputTags: [sharpened]
+      responses:
+        "200":
+          description: A temporary strategy or an explanation
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/SolverPlan"
+                  - $ref: "#/components/schemas/NoPlan"
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "503": {$ref: "#/components/responses/InferenceUnavailable"}
+        "500": {$ref: "#/components/responses/InternalError"}
+  /api/v1/solver/build:
+    post:
+      tags: [Solver]
+      operationId: buildPipeline
+      summary: Build an unsaved pipeline from a strategy
+      description: |
+        Select one option ID per dropdown, in any order. Omit selectedOptionIds for a single path.
+        Plans are local to the server process, expire after 15 minutes and may be evicted after 64 plans.
+        Add name and optionally directory to the returned graph and POST it to /api/v1/pipelines.
+        The draft includes Import and Export. For transformations, Cast specifies the imported file type.
+        Supply path and outputPath at launch unless a default is set. This request performs no file conversion.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BuildPipelineRequest"}
+      responses:
+        "200":
+          description: Validated draft ready for naming
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PipelineDraft"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "404":
+          description: Plan missing or expired. Repeat the search.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "409":
+          description: Block catalog changed. Repeat the search.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "503": {$ref: "#/components/responses/InferenceUnavailable"}
+        "500": {$ref: "#/components/responses/InternalError"}
   /api/v1/pipelines:
     get:
       tags: [Pipelines]
@@ -556,6 +628,67 @@ components:
       description: Run ID
       schema: {type: integer, minimum: 1, maximum: 2147483647}
   schemas:
+    FindPipelinesRequest:
+      type: object
+      additionalProperties: false
+      required: [inputType, outputType]
+      properties:
+        inputType: {$ref: "#/components/schemas/ArtifactPattern"}
+        outputType: {$ref: "#/components/schemas/ArtifactPattern"}
+        outputTags:
+          type: array
+          items: {type: string, pattern: '\S'}
+          default: []
+    SolverPlan:
+      type: object
+      required: [status, planId, choices, truncated]
+      properties:
+        status: {type: string, const: success}
+        planId: {type: string, format: uuid}
+        choices:
+          type: array
+          items: {$ref: "#/components/schemas/SolverChoice"}
+        truncated: {type: boolean}
+    SolverChoice:
+      type: object
+      required: [description, options]
+      properties:
+        description: {type: string}
+        options:
+          type: array
+          minItems: 2
+          items: {$ref: "#/components/schemas/ChoiceOption"}
+    ChoiceOption:
+      type: object
+      required: [id, description]
+      properties:
+        id: {type: integer, minimum: 1}
+        description: {type: string}
+    NoPlan:
+      type: object
+      required: [status, reason]
+      properties:
+        status: {type: string, enum: [impossible, truncated]}
+        reason: {type: string}
+    BuildPipelineRequest:
+      type: object
+      additionalProperties: false
+      required: [planId]
+      properties:
+        planId: {type: string, format: uuid}
+        selectedOptionIds:
+          type: array
+          uniqueItems: true
+          items: {type: integer, minimum: 1}
+          default: []
+        inputPath:
+          type: [string, "null"]
+          description: Optional default input path on the executor host. Its extension must match inputType.
+    PipelineDraft:
+      allOf:
+        - $ref: "#/components/schemas/PipelineGraph"
+      required: [parameters, blocks, connections]
+      unevaluatedProperties: false
     RunState:
       type: string
       enum: [PENDING, RUNNING, FINISHED, ERROR, CANCELLED, INVALID]
@@ -642,11 +775,16 @@ components:
       unevaluatedProperties: false
       example: {name: Resize and watermark}
     PipelineData:
+      allOf:
+        - $ref: "#/components/schemas/PipelineGraph"
       type: object
       required: [name]
       properties:
         name: {type: string, minLength: 1, pattern: '\S'}
         directory: {type: [string, "null"]}
+    PipelineGraph:
+      type: object
+      properties:
         parameters:
           type: array
           items: {$ref: "#/components/schemas/PipelineParameter"}
