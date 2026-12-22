@@ -67,7 +67,7 @@ class ExecBlock(
             throw cancel
         } catch (depError: DependencyException) {
             throw depError
-        } catch (error: Throwable) {
+        } catch (error: Exception) {
             val writer = StringWriter()
             PrintWriter(writer).use { pw ->
                 error.printStackTrace(pw)

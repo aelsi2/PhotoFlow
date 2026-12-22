@@ -80,7 +80,7 @@ class PipelineScheduler(
     }
 
     private suspend fun runWorker(index: Int) {
-        while (currentCoroutineContext().isActive) {
+        while (true) {
             try {
                 runWorkerProcess(index)
             } catch (cancel: CancellationException) {
