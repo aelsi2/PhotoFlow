@@ -1,6 +1,6 @@
 import { NavLink, AppShell, Text, type NavLinkProps } from "@mantine/core";
 import { createLink, type LinkComponent } from "@tanstack/react-router";
-import { DiagramFlowHorizontal } from "lucide-react";
+import { DiagramFlowHorizontal, SquareTextAlignBottomLeft } from "lucide-react";
 
 interface MantineNavLinkProps extends Omit<NavLinkProps, "href"> {
   ref?: React.Ref<HTMLAnchorElement>;
@@ -28,6 +28,12 @@ export const SidebarContent = () => (
         label="Pipelines"
         leftSection={<DiagramFlowHorizontal />}
         to="/pipelines"
+        bdrs="md"
+      />
+      <AppNavLink
+        label="Block Types"
+        leftSection={<SquareTextAlignBottomLeft />}
+        to="/block-types"
         bdrs="md"
       />
     </AppShell.Section>

@@ -1,0 +1,1 @@
+export { BlockTypesPage } from "./BlockTypesPage"
