@@ -12,15 +12,17 @@ interface CacheManager {
     suspend fun withTransaction(
         outputs: Map<String, CacheKey>,
         onCacheHit: suspend () -> Unit = {},
+        noSkip: Boolean = false,
         compute: suspend TransactionBuilder.() -> Unit,
     ): Map<String, Artifact>
 
     suspend fun withTransaction(
         vararg outputs: Pair<String, CacheKey>,
         onCacheHit: suspend () -> Unit = {},
+        noSkip: Boolean = false,
         compute: suspend TransactionBuilder.() -> Unit,
     ): Map<String, Artifact> =
-        withTransaction(outputs.associate { (key, value) -> key to value }, onCacheHit, compute)
+        withTransaction(outputs.associate { (key, value) -> key to value }, onCacheHit, noSkip, compute)
 
     interface TransactionBuilder {
         fun putFile(key: String, type: FileType): Path

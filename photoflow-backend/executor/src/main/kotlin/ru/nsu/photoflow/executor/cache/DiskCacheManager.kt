@@ -28,15 +28,15 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
     override suspend fun withTransaction(
         outputs: Map<String, CacheKey>,
         onCacheHit: suspend () -> Unit,
+        noSkip: Boolean,
         compute: suspend CacheManager.TransactionBuilder.() -> Unit,
     ): Map<String, Artifact> {
-        if (outputs.isEmpty()) {
-            onCacheHit()
-            return emptyMap()
-        }
+        if (!noSkip) {
+            if (outputs.isEmpty()) {
+                onCacheHit()
+                return emptyMap()
+            }
 
-        val tempDirs = ArrayList<Path>()
-        try {
             val cached = withContext(Dispatchers.IO) {
                 outputs.map { (portKey, cacheKey) ->
                     portKey to findCached(cacheKey)
@@ -49,7 +49,10 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
                 onCacheHit()
                 return cached
             }
+        }
 
+        val tempDirs = ArrayList<Path>()
+        try {
             // Do the actual calculation
             val builder = TransactionBuilder(outputs, tempDirs)
             builder.compute()
@@ -82,7 +85,6 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
                     Files.createDirectories(directory)
 
                     try {
-                        // This, without is to work around NTFS file locking quirks
                         Files.move(
                             sourcePath,
                             targetPath,
@@ -90,13 +92,15 @@ class DiskCacheManager(cacheRoot: Path?) : CacheManager {
                             StandardCopyOption.ATOMIC_MOVE
                         )
                     } catch (error: java.nio.file.AccessDeniedException) {
+                        // Move may fail on Windows if the file is already open by someone else
+                        // If the file is open by someone else, then it already is cached, so we can skip it
                         if (!Files.isRegularFile(targetPath)) {
                             throw error
                         }
                         Files.deleteIfExists(sourcePath)
                     }
                     // If we get an error here, then we'll have a partial commit, but this is fine
-                    // because the committed file should still be valid
+                    // because the successfully committed files should still be valid
 
                     return withCommittedChildren.withFile(targetPath).also {
                         committed[artifact.cacheKey] = it

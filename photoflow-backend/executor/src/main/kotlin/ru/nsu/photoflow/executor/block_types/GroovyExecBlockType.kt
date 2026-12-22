@@ -41,7 +41,8 @@ class GroovyExecBlockType(private val compiledScript: BlockScriptHost.CompiledSc
                 outputs = outputKeys,
                 onCacheHit = {
                     context.statusTracker.onCacheHit()
-                }
+                },
+                noSkip = signature.isRoot
             ) {
                 context.statusTracker.onQueued()
                 withContext(context.processDispatcher) {
