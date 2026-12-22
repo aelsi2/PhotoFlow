@@ -1,13 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { BlockTypeEditorPage } from "@/pages/block-editor/BlockTypeEditorPage"; 
+import { BlockTypeEditorPage } from "@/pages/block-editor";
 
 export const Route = createFileRoute(
   "/pipelines/$pipelineId/block-types/editor",
 )({
-  component: RouteComponent,
+  component: BlockTypeEditorPage,
 });
-
-function RouteComponent() {
-  return <BlockTypeEditorPage />;
-}
