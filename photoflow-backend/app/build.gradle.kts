@@ -14,6 +14,7 @@ plugins {
 
 dependencies {
     implementation(project(":core"))
+    implementation("org.apache.groovy:groovy:6.0.1")
     // Ktor
     implementation(platform(libs.ktor.bom))
     implementation(platform(libs.netty.bom))
