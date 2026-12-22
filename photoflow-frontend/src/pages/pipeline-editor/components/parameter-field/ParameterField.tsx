@@ -82,7 +82,21 @@ export const ParameterField = ({
       );
     }
 
-    case "filePath":
+    case "filePath": {
+      const current = value?.type === "filePath" ? value.value : "";
+      return (
+        <TextInput
+          key={key}
+          label={label}
+          value={current}
+          onChange={(e) => {
+            const next = e.currentTarget.value;
+            onChange?.({ type: "filePath", value: next });
+          }}
+        />
+      );
+    }
+
     case "list":
     default:
       return <Text c="dimmed">{label}: Неизвестный тип</Text>;
