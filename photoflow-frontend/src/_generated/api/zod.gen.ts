@@ -2,6 +2,94 @@
 
 import { z } from 'zod';
 
+export const zFileType = z.union([
+    z.object({
+        type: z.literal('builtin'),
+        builtinId: z.enum([
+            'JPEG',
+            'PNG',
+            'WEBP',
+            'GIF',
+            'MP4',
+            'RAW',
+            'BMP',
+            'TIFF',
+            'SVG',
+            'PSD',
+            'KRA',
+            'XCF'
+        ])
+    }),
+    z.object({
+        type: z.literal('user'),
+        suffixes: z.array(z.string())
+    })
+]);
+
+export const zArtifactType = z.union([
+    zFileType,
+    z.object({
+        type: z.literal('list'),
+        get element() {
+            return zArtifactPattern;
+        }
+    })
+]);
+
+export const zArtifactPattern = z.union([
+    zArtifactType,
+    z.object({
+        type: z.enum([
+            'any',
+            'anyFile'
+        ])
+    }),
+    z.object({
+        type: z.literal('union'),
+        types: z.array(zArtifactType).min(1)
+    })
+]);
+
+export const zFindPipelinesRequest = z.object({
+    inputType: zArtifactPattern,
+    outputType: zArtifactPattern,
+    outputTags: z.optional(z.array(z.string().regex(/\S/))).default([])
+});
+
+export const zChoiceOption = z.object({
+    id: z.int().gte(1),
+    description: z.string()
+});
+
+export const zSolverChoice = z.object({
+    description: z.string(),
+    options: z.array(zChoiceOption).min(2)
+});
+
+export const zSolverPlan = z.object({
+    status: z.literal('success'),
+    planId: z.uuid(),
+    choices: z.array(zSolverChoice),
+    truncated: z.boolean()
+});
+
+export const zNoPlan = z.object({
+    status: z.enum([
+        'impossible',
+        'truncated'
+    ]),
+    reason: z.string()
+});
+
+export const zBuildPipelineRequest = z.object({
+    planId: z.uuid(),
+    selectedOptionIds: z.optional(z.array(z.int().gte(1))).default([]),
+    inputPath: z.optional(z.union([
+        z.string(),
+        z.null()
+    ]))
+});
+
 export const zBoolParamType = z.object({
     type: z.enum([
         'bool'
@@ -32,30 +120,6 @@ export const zNumberParamType = z.object({
         z.null()
     ]))
 });
-
-export const zFileType = z.union([
-    z.object({
-        type: z.literal('builtin'),
-        builtinId: z.enum([
-            'JPEG',
-            'PNG',
-            'WEBP',
-            'GIF',
-            'MP4',
-            'RAW',
-            'BMP',
-            'TIFF',
-            'SVG',
-            'PSD',
-            'KRA',
-            'XCF'
-        ])
-    }),
-    z.object({
-        type: z.literal('user'),
-        suffixes: z.array(z.string())
-    })
-]);
 
 export const zFilePathParamType = z.object({
     type: z.enum([
@@ -258,12 +322,7 @@ export const zBlock = z.object({
     params: zParamValueSet
 });
 
-export const zPipelineData = z.object({
-    name: z.string().min(1).regex(/\S/),
-    directory: z.optional(z.union([
-        z.string(),
-        z.null()
-    ])),
+export const zPipelineGraph = z.object({
     parameters: z.optional(z.array(zPipelineParameter)),
     blocks: z.optional(z.array(zBlock)),
     connections: z.optional(z.array(z.object({
@@ -274,9 +333,111 @@ export const zPipelineData = z.object({
     })))
 });
 
+export const zPipelineDraft = zPipelineGraph;
+
+export const zRunState = z.enum([
+    'PENDING',
+    'RUNNING',
+    'FINISHED',
+    'ERROR',
+    'CANCELLED',
+    'INVALID'
+]);
+
+export const zRunSummary = z.object({
+    id: z.int().gte(1),
+    pipelineId: z.int().gte(1),
+    version: z.int().gte(1),
+    status: zRunState,
+    createdAt: z.coerce.bigint(),
+    startedAt: z.union([
+        z.coerce.bigint(),
+        z.null()
+    ]),
+    finishedAt: z.union([
+        z.coerce.bigint(),
+        z.null()
+    ])
+});
+
+export const zPipelineData = zPipelineGraph.and(z.object({
+    name: z.string().min(1).regex(/\S/),
+    directory: z.optional(z.union([
+        z.string(),
+        z.null()
+    ]))
+}));
+
 export const zPipelineFields = zPipelineData.and(z.object({
     version: z.int().gte(1)
 }));
+
+export const zPipelineResponse = zPipelineFields.and(z.object({
+    id: z.int().gte(1)
+}));
+
+/**
+ * Completed runs have zero queued and running instances, including after cancellation or failure.
+ */
+export const zBlockStatus = z.object({
+    numQueued: z.int(),
+    numFinished: z.int(),
+    numRunning: z.int(),
+    numCached: z.int(),
+    errored: z.boolean()
+});
+
+export const zRunResponse = z.object({
+    run: zRunSummary,
+    pipeline: zPipelineResponse,
+    parameters: zParamValueSet,
+    blocks: z.record(z.string(), zBlockStatus)
+});
+
+export const zRunLog = z.object({
+    runId: z.int(),
+    blockId: z.union([
+        z.int(),
+        z.null()
+    ]),
+    blockInstanceId: z.union([
+        z.int(),
+        z.null()
+    ]),
+    severity: z.enum([
+        'DEBUG',
+        'INFO',
+        'WARN',
+        'ERROR'
+    ]),
+    message: z.string(),
+    timestampMs: z.coerce.bigint()
+});
+
+export const zRunEvent = z.union([
+    z.object({
+        type: z.literal('pipelineStatus'),
+        runId: z.int(),
+        status: z.enum([
+            'RUNNING',
+            'FINISHED',
+            'ERROR',
+            'CANCELLED',
+            'INVALID'
+        ]),
+        timestampMs: z.coerce.bigint()
+    }),
+    z.object({
+        type: z.literal('blockStatus'),
+        runId: z.int(),
+        blockId: z.int(),
+        blockStatus: zBlockStatus,
+        timestampMs: z.coerce.bigint()
+    }),
+    zRunLog.and(z.object({
+        type: z.literal('log')
+    }))
+]);
 
 /**
  * Full replacement including name changes. Send null for no directory.
@@ -287,34 +448,6 @@ export const zSavePipelineRequest = zPipelineFields;
  * Create an empty pipeline by name or include a graph. The server assigns the ID and version 1.
  */
 export const zCreatePipelineRequest = zPipelineData;
-
-export const zPipelineResponse = zPipelineFields.and(z.object({
-    id: z.int().gte(1)
-}));
-
-export const zArtifactType = z.union([
-    zFileType,
-    z.object({
-        type: z.literal('list'),
-        get element() {
-            return zArtifactPattern;
-        }
-    })
-]);
-
-export const zArtifactPattern = z.union([
-    zArtifactType,
-    z.object({
-        type: z.enum([
-            'any',
-            'anyFile'
-        ])
-    }),
-    z.object({
-        type: z.literal('union'),
-        types: z.array(zArtifactType).min(1)
-    })
-]);
 
 export const zOutputType = z.object({
     pattern: zArtifactPattern,
@@ -387,6 +520,36 @@ export const zErrorResponse = z.object({
     affectedPipelineIds: z.optional(z.array(z.int().gte(1)).min(1)),
     message: z.string()
 });
+
+/**
+ * Run ID
+ */
+export const zRunId = z.int().gte(1).lte(2147483647);
+
+export const zFindPipelinesData = z.object({
+    body: zFindPipelinesRequest,
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * A temporary strategy or an explanation
+ */
+export const zFindPipelinesResponse = z.union([
+    zSolverPlan,
+    zNoPlan
+]);
+
+export const zBuildPipelineData = z.object({
+    body: zBuildPipelineRequest,
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * Validated draft ready for naming
+ */
+export const zBuildPipelineResponse = zPipelineDraft;
 
 export const zGetAllPipelinesData = z.object({
     body: z.optional(z.never()),
@@ -520,3 +683,96 @@ export const zInferBlockTypeData = z.object({
  * Output types indexed by port key
  */
 export const zInferBlockTypeResponse2 = zInferBlockTypeResponse;
+
+export const zGetPipelineRunsData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.int().gte(1).lte(2147483647)
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Active runs first, then terminal runs. Each group is sorted by descending run ID.
+ */
+export const zGetPipelineRunsResponse = z.array(zRunSummary);
+
+export const zCreateRunData = z.object({
+    body: z.object({
+        parameters: z.optional(zParamValueSet)
+    }),
+    path: z.object({
+        id: z.int().gte(1).lte(2147483647)
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Queued for execution
+ */
+export const zCreateRunResponse = zRunSummary;
+
+export const zListRunsData = z.object({
+    body: z.optional(z.never()),
+    path: z.optional(z.never()),
+    query: z.optional(z.object({
+        active: z.optional(z.boolean())
+    }))
+});
+
+/**
+ * Active runs first, then terminal runs. Each group is sorted by descending run ID.
+ */
+export const zListRunsResponse = z.array(zRunSummary);
+
+export const zGetRunData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.int().gte(1).lte(2147483647)
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * Run details
+ */
+export const zGetRunResponse = zRunResponse;
+
+export const zCancelRunData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.int().gte(1).lte(2147483647)
+    }),
+    query: z.optional(z.never())
+});
+
+export const zGetRunLogsData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.int().gte(1).lte(2147483647)
+    }),
+    query: z.optional(z.object({
+        blockId: z.optional(z.int().gte(0).lte(4294967295))
+    }))
+});
+
+/**
+ * Matching log entries
+ */
+export const zGetRunLogsResponse = z.array(zRunLog);
+
+export const zStreamRunEventsData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.int().gte(1).lte(2147483647)
+    }),
+    query: z.optional(z.never()),
+    headers: z.optional(z.object({
+        'Last-Event-ID': z.optional(z.coerce.bigint().gte(BigInt(0)))
+    }))
+});
+
+export const zStreamRunEventsResponse = z.union([
+    z.string(),
+    z.void()
+]);
