@@ -14,7 +14,12 @@ import ru.nsu.photoflow.core.parameters.ParamValue
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.signature.*
 
-class CastBlockType : BlockType {
+object CastBlockType : BlockType {
+    val ENUM_TO_TYPE: Map<EnumValue, BuiltinType> =
+        BuiltinType.entries.associateBy { EnumValue(it.suffixes.first()) }
+    val DEFAULT_CHOICE = ENUM_TO_TYPE.keys.first()
+    val CHOICE_ENUM = EnumType(ENUM_TO_TYPE.keys.map { EnumVariantInfo.from(it) })
+
     override fun getSignature(
         blockId: UInt,
         params: ParamValueSet,
@@ -54,17 +59,10 @@ class CastBlockType : BlockType {
         )
     )
 
-    companion object {
-        private val ENUM_TO_TYPE: Map<EnumValue, BuiltinType> =
-            BuiltinType.entries.associateBy { EnumValue(it.suffixes.first()) }
-        private val DEFAULT_CHOICE = ENUM_TO_TYPE.keys.first()
-        private val CHOICE_ENUM = EnumType(ENUM_TO_TYPE.keys.map { EnumVariantInfo.from(it) })
-
-        private fun getPattern(param: ParamValue?): ArtifactPattern {
-            if (param is ParamBinding) {
-                return AnyFile
-            }
-            return FileType.Builtin(ENUM_TO_TYPE[param as? EnumValue] ?: ENUM_TO_TYPE[DEFAULT_CHOICE]!!)
+    private fun getPattern(param: ParamValue?): ArtifactPattern {
+        if (param is ParamBinding) {
+            return AnyFile
         }
+        return FileType.Builtin(ENUM_TO_TYPE[param as? EnumValue] ?: ENUM_TO_TYPE[DEFAULT_CHOICE]!!)
     }
 }

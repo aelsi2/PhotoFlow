@@ -17,7 +17,7 @@ data class InputConstraint(
      * Checks if the constraint allows the specified [OutputType].
      */
     fun accepts(outputType: OutputType): Boolean {
-        return pattern.isSuper(outputType.pattern) &&
+        return pattern sup outputType.pattern &&
                 outputType.tags.containsAll(requiredTags) &&
                 outputType.tags.none { prohibitedTags.contains(it) } &&
                 outputType.scope.contains(scope)

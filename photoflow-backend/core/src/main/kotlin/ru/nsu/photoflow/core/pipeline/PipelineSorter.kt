@@ -107,9 +107,9 @@ class PipelineSorter(private val pipeline: PipelineData) {
         /**
          * Throws an [IllegalStateException] if [errors] is not empty.
          */
-        fun blocksOrThrow(): List<BlockState> {
+        fun throwIfError(): Result {
             if (errors.isEmpty()) {
-                return blocks
+                return this
             }
             throw IllegalStateException("Pipeline sorting errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
         }

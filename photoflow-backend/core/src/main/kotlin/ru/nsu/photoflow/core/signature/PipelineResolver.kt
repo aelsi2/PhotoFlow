@@ -59,14 +59,10 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
     private fun useDefaultParams(blockState: BlockState): BlockState {
         val block = blockState.block
         val signature = blockState.signature ?: return blockState
-        val defaultValues = ParamValueSet()
-        for ((key, _, _, defaultValue) in signature.params) {
-            if (key !in blockState.block.params && defaultValue != null) {
-                defaultValues[key] = defaultValue
-            }
-        }
         return blockState.copy(
-            block = block.copy(params = block.params + defaultValues)
+            block = block.copy(
+                params = block.params.withDefaults(signature.params)
+            )
         )
     }
 
@@ -127,9 +123,9 @@ class PipelineResolver(private val sorted: PipelineSorter.Result, private val ty
         /**
          * Throws an [IllegalStateException] if [errors] is not empty.
          */
-        fun blocksOrThrow(): List<BlockState> {
+        fun throwIfError(): Result {
             if (errors.isEmpty()) {
-                return blocks
+                return this
             }
             throw IllegalStateException("Pipeline resolution errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
         }

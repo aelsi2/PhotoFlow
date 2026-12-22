@@ -14,7 +14,7 @@ import ru.nsu.photoflow.core.signature.OutputPortSet
 import ru.nsu.photoflow.core.signature.OutputType
 import ru.nsu.photoflow.core.signature.ParamSchema
 
-class CollectBlockType : BlockType {
+object CollectBlockType : BlockType {
     override fun getSignature(
         blockId: UInt,
         params: ParamValueSet,

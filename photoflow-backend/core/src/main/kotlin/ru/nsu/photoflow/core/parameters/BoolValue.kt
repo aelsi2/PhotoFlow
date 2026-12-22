@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("bool")
 object BoolType : PrimitiveType {
-    override fun isSuper(other: ParamType): Boolean = BoolType == other
+    override fun sup(other: ParamType): Boolean = BoolType == other
     override fun match(value: ParamValue): Boolean = value is BoolValue
 }
 

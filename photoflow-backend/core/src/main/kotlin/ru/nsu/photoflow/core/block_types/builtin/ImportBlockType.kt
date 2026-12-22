@@ -7,7 +7,7 @@ import ru.nsu.photoflow.core.parameters.FilePathType
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.signature.*
 
-class ImportBlockType : BlockType {
+object ImportBlockType : BlockType {
     override fun getSignature(
         blockId: UInt,
         params: ParamValueSet,
