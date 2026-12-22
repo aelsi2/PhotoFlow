@@ -14,6 +14,8 @@ plugins {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":scheduler"))
+    runtimeOnly(project(":executor"))
     implementation("org.apache.groovy:groovy:6.0.1")
     // Ktor
     implementation(platform(libs.ktor.bom))
@@ -52,4 +54,9 @@ application {
     // Define the Fully Qualified Name for the application main class
     // (Note that Kotlin compiles `App.kt` to a class with FQN `com.example.app.AppKt`.)
     mainClass = "ru.nsu.photoflow.AppKt"
+}
+
+tasks.test {
+    val runtime = classpath
+    doFirst { systemProperty("photoflow.executor.classpath", runtime.asPath) }
 }
