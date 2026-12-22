@@ -32,9 +32,12 @@ import ru.nsu.photoflow.core.runs.events.RunStatusUpdate
 import ru.nsu.photoflow.core.serialization.ModelSerializer
 import ru.nsu.photoflow.di.appModule
 import ru.nsu.photoflow.infrastructure.execution.RunSnapshots
+import ru.nsu.photoflow.presentation.dto.PlanResponse
 import ru.nsu.photoflow.presentation.dto.RunResponse
+import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
+import javax.imageio.ImageIO
 
 class RunTest {
     @TempDir
@@ -72,6 +75,13 @@ class RunTest {
         action: String,
     ) {
         val script = "blockType { name 'Test'; root(true) }\nrun { $action }"
+        storeScript(version, script)
+    }
+
+    private suspend fun ApplicationTestBuilder.storeScript(
+        version: Int,
+        script: String,
+    ) {
         val saved =
             client.put("$types/1") {
                 contentType(ContentType.Application.Json)
@@ -311,4 +321,86 @@ class RunTest {
             assertEquals(listOf(2u, 1u), list.map { it.id })
             assertEquals(client.get(history).bodyAsText(), client.get(runs).bodyAsText())
         }
+
+    @Test
+    fun solverDraftCanBeSavedAndExecuted() =
+        http {
+            val png = """{"type":"builtin","builtinId":"PNG"}"""
+            val search = send("/api/v1/solver/find", """{"inputType":$png,"outputType":$png}""")
+            val plan = json.decodeFromString<PlanResponse>(search.bodyAsText())
+            assertTrue(plan.choices.isEmpty())
+            val source = Files.writeString(directory.resolve("in.png"), "original")
+            val target = directory.resolve("out.png")
+            assertEquals(RunState.FINISHED, executePlan(plan, source, target).run.status)
+            assertEquals("original", Files.readString(target))
+        }
+
+    @Test
+    fun solverRunsDynamicGroovyWithDefaultFormat() =
+        http {
+            assertEquals(HttpStatusCode.Created, send(types, """{"name":"Convert"}""").status)
+            storeScript(
+                1,
+                """
+                blockType { name 'Convert' }
+                params { string('format').defaultValue('BMP') }
+                inputs { input('source').type(Types.PNG).required(true) }
+                outputs {
+                    if (inputs.source.isConnected) {
+                        output('result').type(params.format == 'BMP' ? Types.BMP : Types.JPEG)
+                    }
+                }
+                run {
+                    def image = javax.imageio.ImageIO.read(inputs.source.path.toFile())
+                    javax.imageio.ImageIO.write(image, params.format, outputs.result.path.toFile())
+                }
+                """.trimIndent(),
+            )
+            val png = """{"type":"builtin","builtinId":"PNG"}"""
+
+            suspend fun find(format: String) =
+                send(
+                    "/api/v1/solver/find",
+                    """{"inputType":$png,"outputType":{"type":"builtin","builtinId":"$format"}}""",
+                )
+            assertTrue(find("JPEG").bodyAsText().contains("impossible"))
+            val result = find("BMP")
+            assertEquals(HttpStatusCode.OK, result.status, result.bodyAsText())
+            val plan = json.decodeFromString<PlanResponse>(result.bodyAsText())
+            val source = directory.resolve("in.png")
+            val target = directory.resolve("out.bmp")
+            val image = BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB)
+            image.setRGB(1, 1, 0x123456)
+            ImageIO.write(image, "png", source.toFile())
+            val completed = executePlan(plan, source, target)
+            assertEquals(RunState.FINISHED, completed.run.status, client.get("$runs/1/logs").bodyAsText())
+            assertEquals(4, completed.blocks.size)
+            assertEquals("BM", Files.newInputStream(target).use { String(it.readNBytes(2)) })
+            assertEquals(image.getRGB(1, 1), ImageIO.read(target.toFile()).getRGB(1, 1))
+        }
+
+    private suspend fun ApplicationTestBuilder.executePlan(
+        plan: PlanResponse,
+        source: Path,
+        target: Path,
+    ): RunResponse {
+        val draft = send("/api/v1/solver/build", """{"planId":"${plan.planId}"}""")
+        assertEquals(HttpStatusCode.OK, draft.status, draft.bodyAsText())
+        assertEquals("[]", client.get(pipelines).bodyAsText())
+        val graph = draft.bodyAsText().removePrefix("{")
+        val saved = send(pipelines, """{"name":"Convert",$graph""")
+        assertEquals(HttpStatusCode.Created, saved.status, saved.bodyAsText())
+        val run =
+            send(
+                history,
+                """
+                {"parameters":{
+                    "path":{"type":"filePath","value":"$source"},
+                    "outputPath":{"type":"filePath","value":"$target"}
+                }}
+                """.trimIndent(),
+            )
+        assertEquals(HttpStatusCode.Accepted, run.status, run.bodyAsText())
+        return finished(1)
+    }
 }

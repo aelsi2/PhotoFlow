@@ -37,6 +37,10 @@ class PipelineService(
 
     private fun validate(data: PipelineData) {
         if (data.name.isBlank()) throw InvalidPipelineException("Pipeline name must not be blank")
+        validateGraph(data)
+    }
+
+    internal fun validateGraph(data: PipelineData) {
         data.connections.firstOrNull { it.toId !in data.blocks.byKey }?.let {
             throw InvalidPipelineException("Unknown destination block ${it.toId}")
         }
