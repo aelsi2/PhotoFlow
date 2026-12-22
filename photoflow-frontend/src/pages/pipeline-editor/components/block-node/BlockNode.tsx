@@ -1,10 +1,10 @@
 import { Text } from "@mantine/core";
 import { useReactFlow, type NodeProps } from "@xyflow/react";
 
-import type { ParamValue } from "@/_generated/api";
-
 import { BaseNode } from "../base-node";
 import { ParameterField } from "../parameter-field/ParameterField";
+
+import type { ParamValue } from "@/_generated/api";
 
 import type { BlockNodeType } from "./types";
 

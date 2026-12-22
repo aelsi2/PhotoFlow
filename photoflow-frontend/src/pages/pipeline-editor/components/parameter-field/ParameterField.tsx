@@ -1,10 +1,4 @@
-import {
-  NumberInput,
-  Select,
-  Switch,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { NumberInput, Select, Switch, Text, TextInput } from "@mantine/core";
 
 import type { Parameter, ParamValue } from "@/_generated/api";
 

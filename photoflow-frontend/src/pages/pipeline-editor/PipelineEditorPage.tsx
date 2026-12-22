@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { addEdge, Background, Controls, Panel, ReactFlow } from "@xyflow/react";
 import { isAxiosError } from "axios";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import {
   getPipelineByIdQueryKey,
@@ -22,6 +22,7 @@ import {
   useGetPipelineByIdSuspenseQuery,
   usePutPipelineByIdMutation,
   type BlockDefinition,
+  type PipelineResponse,
   type SavePipelineRequest,
 } from "@/_generated/api";
 import {
@@ -76,95 +77,94 @@ function extractChanges<T>(changeset: unknown): T[] {
   return [];
 }
 
-export const PipelineEditorPage = () => {
-  const { pipelineId } = editorRouteApi.useParams();
+function buildInitialGraph(
+  pipeline: PipelineResponse,
+  blockTypes: BlockDefinition[],
+): {
+  nodes: AppNode[];
+  edges: Edge[];
+  nextBlockId: number;
+} {
+  const byBuiltin = new Map<string, BlockDefinition>();
+  const byUserId = new Map<number, BlockDefinition>();
+  for (const def of blockTypes) {
+    if (def.id.type === "builtin") byBuiltin.set(def.id.builtinId, def);
+    else byUserId.set(def.id.id, def);
+  }
+
+  let maxId = 0;
+  const nodes: AppNode[] = (pipeline.blocks ?? []).map((b) => {
+    if (b.id > maxId) maxId = b.id;
+    const matched =
+      b.typeId.type === "builtin"
+        ? byBuiltin.get(b.typeId.builtinId)
+        : byUserId.get(b.typeId.id);
+
+    const fallbackDef: BlockDefinition = matched ?? {
+      id: b.typeId,
+      version: 1,
+      script: null,
+      signature: {
+        name:
+          b.typeId.type === "builtin"
+            ? b.typeId.builtinId
+            : `Block #${b.typeId.id}`,
+        inputs: [],
+        outputs: [],
+        params: [],
+      },
+    };
+
+    return {
+      id: `b-${b.id}`,
+      type: "block",
+      position: b.position,
+      data: {
+        blockId: b.id,
+        blockType: fallbackDef,
+        paramValues: b.params ?? {},
+      },
+    };
+  });
+
+  const edges: Edge[] = (pipeline.connections ?? []).map((c, idx) => ({
+    id: `e-${c.fromId}-${c.fromPort}-${c.toId}-${c.toPort}-${idx}`,
+    source: `b-${c.fromId}`,
+    target: `b-${c.toId}`,
+    sourceHandle: c.fromPort,
+    targetHandle: c.toPort,
+  }));
+
+  return { nodes, edges, nextBlockId: maxId + 1 };
+}
+
+interface PipelineEditorContentProps {
+  pipelineId: number;
+  pipeline: PipelineResponse;
+  blockTypes: BlockDefinition[];
+}
+
+const PipelineEditorContent = ({
+  pipelineId,
+  pipeline,
+  blockTypes,
+}: PipelineEditorContentProps) => {
   const queryClient = useQueryClient();
 
-  const pipelineQuery = useGetPipelineByIdSuspenseQuery({
-    request: { path: { id: pipelineId } },
-    params: {
-      select: (data) => zGetPipelineByIdResponse.parse(data.data),
-    },
-  });
-
-  const blockTypesQuery = useGetBlockTypesSuspenseQuery({
-    params: {
-      select: (data) => zBlockTypeList.parse(data.data),
-    },
-  });
+  const initialGraph = useMemo(
+    () => buildInitialGraph(pipeline, blockTypes),
+    [pipeline, blockTypes],
+  );
 
   const flowInstance = useRef<ReactFlowInstance<AppNode, Edge>>(undefined);
-  const blockIdCounter = useRef(1);
+  const blockIdCounter = useRef(initialGraph.nextBlockId);
 
-  const [version, setVersion] = useState(pipelineQuery.data.version);
-  const [blocks, setBlocks] = useState<AppNode[]>([]);
-  const [edges, setEdges] = useState<Edge[]>([]);
+  const [version, setVersion] = useState(pipeline.version);
+  const [blocks, setBlocks] = useState<AppNode[]>(initialGraph.nodes);
+  const [edges, setEdges] = useState<Edge[]>(initialGraph.edges);
   const [isDirty, setIsDirty] = useState(false);
   const [feedback, setFeedback] = useState<SaveFeedback>(null);
   const [payloadOpen, payloadDisclosure] = useDisclosure(false);
-
-  useEffect(() => {
-    setVersion(pipelineQuery.data.version);
-
-    const byBuiltin = new Map<string, BlockDefinition>();
-    const byUserId = new Map<number, BlockDefinition>();
-    for (const def of blockTypesQuery.data) {
-      if (def.id.type === "builtin") byBuiltin.set(def.id.builtinId, def);
-      else byUserId.set(def.id.id, def);
-    }
-
-    let maxId = 0;
-    const initialNodes: AppNode[] = (pipelineQuery.data.blocks ?? []).map(
-      (b) => {
-        if (b.id > maxId) maxId = b.id;
-        const matched =
-          b.typeId.type === "builtin"
-            ? byBuiltin.get(b.typeId.builtinId)
-            : byUserId.get(b.typeId.id);
-
-        const fallbackDef: BlockDefinition = matched ?? {
-          id: b.typeId,
-          version: 1,
-          script: null,
-          signature: {
-            name:
-              b.typeId.type === "builtin"
-                ? b.typeId.builtinId
-                : `Block #${b.typeId.id}`,
-            inputs: [],
-            outputs: [],
-            params: [],
-          },
-        };
-
-        return {
-          id: `b-${b.id}`,
-          type: "block",
-          position: b.position,
-          data: {
-            blockId: b.id,
-            blockType: fallbackDef,
-            paramValues: b.params ?? {},
-          },
-        };
-      },
-    );
-
-    const initialEdges: Edge[] = (pipelineQuery.data.connections ?? []).map(
-      (c, idx) => ({
-        id: `e-${c.fromId}-${c.fromPort}-${c.toId}-${c.toPort}-${idx}`,
-        source: `b-${c.fromId}`,
-        target: `b-${c.toId}`,
-        sourceHandle: c.fromPort,
-        targetHandle: c.toPort,
-      }),
-    );
-
-    blockIdCounter.current = maxId + 1;
-    setBlocks(initialNodes);
-    setEdges(initialEdges);
-    setIsDirty(false);
-  }, [pipelineQuery.data, blockTypesQuery.data]);
 
   const onNodesChange: OnNodesChange<AppNode> = useCallback((changes) => {
     setBlocks((nodesSnapshot) => changes.applyTo(nodesSnapshot));
@@ -239,7 +239,9 @@ export const PipelineEditorPage = () => {
           });
         }
 
-        void queryClient.invalidateQueries({ queryKey: [getPipelinesQueryKey] });
+        void queryClient.invalidateQueries({
+          queryKey: [getPipelinesQueryKey],
+        });
       },
       onError: (error) => {
         const payload = lastPayloadRef.current;
@@ -271,17 +273,17 @@ export const PipelineEditorPage = () => {
   const currentPayloadPreview = useMemo(
     () =>
       buildSavePipelineRequest({
-        pipeline: pipelineQuery.data,
+        pipeline,
         version,
         nodes: blocks,
         edges,
       }),
-    [pipelineQuery.data, version, blocks, edges],
+    [pipeline, version, blocks, edges],
   );
 
   const handleSave = useCallback(() => {
     const payload = buildSavePipelineRequest({
-      pipeline: pipelineQuery.data,
+      pipeline,
       version,
       nodes: blocks,
       edges,
@@ -292,7 +294,7 @@ export const PipelineEditorPage = () => {
       path: { id: pipelineId },
       body: payload,
     });
-  }, [pipelineQuery.data, version, blocks, edges, pipelineId, saveMutation]);
+  }, [pipeline, version, blocks, edges, pipelineId, saveMutation]);
 
   const handleReloadLatest = () => {
     setFeedback(null);
@@ -398,12 +400,12 @@ export const PipelineEditorPage = () => {
             </Menu.Sub.Target>
 
             <Menu.Sub.Dropdown>
-              {blockTypesQuery.data.map((blockType, idx) => (
+              {blockTypes.map((blockType) => (
                 <Menu.Item
                   key={
                     blockType.id.type === "builtin"
                       ? `builtin-${blockType.id.builtinId}`
-                      : `user-${blockType.id.id}-${idx}`
+                      : `user-${blockType.id.id}`
                   }
                   onClick={(event) => onAddBlock(event, blockType)}
                 >
@@ -415,5 +417,35 @@ export const PipelineEditorPage = () => {
         </Menu.Dropdown>
       </Menu>
     </Box>
+  );
+};
+
+export const PipelineEditorPage = () => {
+  const { pipelineId } = editorRouteApi.useParams();
+  const numericPipelineId = Number(pipelineId);
+
+  const pipelineQuery = useGetPipelineByIdSuspenseQuery({
+    request: { path: { id: numericPipelineId } },
+    params: {
+      select: (data) => zGetPipelineByIdResponse.parse(data.data),
+    },
+  });
+
+  const blockTypesQuery = useGetBlockTypesSuspenseQuery({
+    params: {
+      select: (data) => zBlockTypeList.parse(data.data),
+    },
+  });
+
+  const pipeline = pipelineQuery.data;
+  const editorKey = `${numericPipelineId}-${pipeline.version}-${JSON.stringify(pipeline.blocks ?? [])}-${JSON.stringify(pipeline.connections ?? [])}`;
+
+  return (
+    <PipelineEditorContent
+      key={editorKey}
+      pipelineId={numericPipelineId}
+      pipeline={pipeline}
+      blockTypes={blockTypesQuery.data}
+    />
   );
 };
