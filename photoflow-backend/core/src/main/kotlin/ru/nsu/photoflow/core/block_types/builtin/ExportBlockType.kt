@@ -14,7 +14,7 @@ import ru.nsu.photoflow.core.signature.ParamDefinition
 import ru.nsu.photoflow.core.signature.ParamSchema
 import ru.nsu.photoflow.core.signature.ValueScope
 
-class ExportBlockType : BlockType {
+object ExportBlockType : BlockType {
     override fun getSignature(
         blockId: UInt,
         params: ParamValueSet,

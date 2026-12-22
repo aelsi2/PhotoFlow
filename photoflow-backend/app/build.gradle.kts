@@ -13,6 +13,8 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core"))
+    implementation("org.apache.groovy:groovy:6.0.1")
     // Ktor
     implementation(platform(libs.ktor.bom))
     implementation(platform(libs.netty.bom))
@@ -43,6 +45,7 @@ dependencies {
     // Tests
     testImplementation(libs.koin.test.junit5)
     testImplementation(libs.ktor.server.test.host)
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 application {

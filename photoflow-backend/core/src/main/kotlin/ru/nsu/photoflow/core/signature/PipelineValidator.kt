@@ -21,7 +21,7 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
         for (root in roots) {
             visitRequired(root)
         }
-        Result(resolved.pipeline, errors)
+        Result(resolved.pipeline, resolved.blocks, errors)
     }
 
     /**
@@ -67,7 +67,7 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
                 val pipelineParam = resolved.pipeline.params.byKey[paramValue.targetKey]
                 if (pipelineParam == null) {
                     errors.addLast(Error.InvalidBinding(block.id, paramKey))
-                } else if (!paramType.isSuper(pipelineParam.type)) {
+                } else if (paramType notSup pipelineParam.type) {
                     errors.addLast(Error.InvalidBinding(block.id, paramKey))
                 }
             } else {
@@ -122,6 +122,12 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
         val pipeline: PipelineData,
 
         /**
+         * The resulting list of [BlockState] items with resolved signatures,
+         * same as [PipelineResolver.Result].
+         */
+        val blocks: List<BlockState>,
+
+        /**
          * The list of errors encountered validation.
          */
         val errors: List<Error>
@@ -130,10 +136,11 @@ class PipelineValidator(private val resolved: PipelineResolver.Result) {
         /**
          * Throws an [IllegalStateException] if [errors] is not empty.
          */
-        fun throwIfError() {
-            if (errors.isNotEmpty()) {
-                throw IllegalStateException("Pipeline validation errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
+        fun throwIfError(): Result {
+            if (errors.isEmpty()) {
+                return this
             }
+            throw IllegalStateException("Pipeline validation errors:\n${errors.joinToString(separator = "\n") { "- $it" }}")
         }
     }
 

@@ -11,8 +11,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("list")
 data class ListType(val element: ArtifactPattern) : ArtifactType {
-    override fun isSuper(type: ArtifactPattern): Boolean = when (type) {
-        is ListType -> element.isSuper(type.element)
+    override fun sup(other: ArtifactPattern): Boolean = when (other) {
+        is ListType -> element sup other.element
         else -> false
     }
 }

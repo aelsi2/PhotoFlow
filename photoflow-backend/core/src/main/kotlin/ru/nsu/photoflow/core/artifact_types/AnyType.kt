@@ -9,6 +9,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("any")
 data object AnyType : ArtifactPattern {
-    override fun isSuper(type: ArtifactPattern): Boolean = true
+    override fun sup(other: ArtifactPattern): Boolean = true
     override fun or(other: ArtifactPattern): ArtifactPattern = AnyType
 }

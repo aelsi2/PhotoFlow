@@ -2,6 +2,7 @@ package ru.nsu.photoflow.core.block_types
 
 import ru.nsu.photoflow.core.parameters.ParamValueSet
 import ru.nsu.photoflow.core.signature.BlockSignature
+import ru.nsu.photoflow.core.signature.InputPortSet
 import ru.nsu.photoflow.core.signature.OutputType
 import ru.nsu.photoflow.core.signature.ValueScope
 
@@ -24,11 +25,18 @@ interface BlockType {
 /**
  * Describes the input connections of block.
  */
-typealias BlockInputState = Map<String, OutputType?>
+typealias BlockInputState = Map<String, OutputType>
 
 /**
  * Finds the most nested scope in the input state.
  */
 fun BlockInputState.mostNestedScope(): ValueScope? {
-    return values.filterNotNull().map { it.scope }.maxByOrNull { it.depth }
+    return values.map { it.scope }.maxByOrNull { it.depth }
+}
+
+/**
+ * Finds the most nested scope in the input state.
+ */
+fun InputPortSet.mostNestedScope(): ValueScope? {
+    return byKey.values.mapNotNull { it.constraint.scope }.maxByOrNull { it.depth }
 }

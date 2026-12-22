@@ -14,7 +14,7 @@ data class NumberType(
     val maxValue: Double? = null,
     val step: Double? = null,
 ) : PrimitiveType {
-    override fun isSuper(other: ParamType): Boolean {
+    override fun sup(other: ParamType): Boolean {
         if (other is NumberType) {
             val minValue = minValue ?: Double.NEGATIVE_INFINITY
             val maxValue = maxValue ?: Double.POSITIVE_INFINITY
