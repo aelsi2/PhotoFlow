@@ -10,6 +10,13 @@ import type {
 
 import type { BlockNodeType } from "../components/block-node";
 
+export interface BuildSavePipelineRequestParams {
+  pipeline: PipelineResponse;
+  version: number;
+  nodes: BlockNodeType[];
+  edges: Edge[];
+}
+
 function toBlockTypeId(def: BlockDefinition): BlockTypeId {
   if (def.id.type === "builtin") {
     return { type: "builtin", builtinId: def.id.builtinId };
@@ -17,14 +24,12 @@ function toBlockTypeId(def: BlockDefinition): BlockTypeId {
   return { type: "user", id: def.id.id };
 }
 
-export function buildSavePipelineRequest(params: {
-  pipeline: PipelineResponse;
-  version: number;
-  nodes: BlockNodeType[];
-  edges: Edge[];
-}): SavePipelineRequest {
-  const { pipeline, version, nodes, edges } = params;
-
+export function buildSavePipelineRequest({
+  pipeline,
+  version,
+  nodes,
+  edges,
+}: BuildSavePipelineRequestParams): SavePipelineRequest {
   const nodeIdToBlockId = new Map<string, number>();
   const blocks: Block[] = nodes.map((node, index) => {
     const blockId =
