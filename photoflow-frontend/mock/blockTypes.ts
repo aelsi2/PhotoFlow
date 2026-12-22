@@ -7,26 +7,70 @@ type BlockType = GetBlockTypeResponse;
 const blockTypes: BlockType[] = [
   {
     id: {
+      type: "builtin",
+      builtinId: "IMPORT"
+    },
+    version: 1,
+    signature: {
+      name: "Import File",
+      outputs: [
+        {
+          key: "file",
+          label: "File",
+          type: {
+            pattern: {
+              type: "anyFile"
+            }
+          }
+        },
+      ],
+    },
+    script: "",
+  },
+  {
+    id: {
       type: "user",
       id: 1,
     },
     version: 2,
     signature: {
-      name: "Custom",
+      name: "Gaussian Blur",
       isRoot: false,
-      inputs: [],
-      outputs: [],
+      inputs: [
+        {
+          key: "in_1",
+          label: "Original",
+          required: false,
+          constraint: {
+            pattern: {
+              type: "builtin",
+              builtinId: "PNG",
+            },
+          },
+        },
+      ],
+      outputs: [
+        {
+          key: "out_1",
+          label: "Blured",
+          type: {
+            pattern: {
+              type: "builtin",
+              builtinId: "PNG",
+            },
+          },
+        },
+      ],
       params: [
         {
-          key: "title",
-          label: "Title",
+          key: "streghtness",
+          label: "Streghtness",
           type: {
-            type: "string",
-            allowEmpty: true,
+            type: "number",
           },
           defaultValue: {
-            type: "string",
-            value: "Photo",
+            type: "number",
+            value: 1,
           },
           bindable: true,
         },
