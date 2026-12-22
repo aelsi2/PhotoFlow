@@ -2,20 +2,232 @@
 
 import { z } from 'zod';
 
-export const zCreatePipelineRequest = z.object({
-    name: z.string().min(1)
+export const zBoolParamType = z.object({
+    type: z.enum([
+        'bool'
+    ])
 });
+
+export const zStringParamType = z.object({
+    type: z.enum([
+        'string'
+    ]),
+    allowEmpty: z.boolean()
+});
+
+export const zNumberParamType = z.object({
+    type: z.enum([
+        'number'
+    ]),
+    minValue: z.optional(z.union([
+        z.number(),
+        z.null()
+    ])),
+    maxValue: z.optional(z.union([
+        z.number(),
+        z.null()
+    ])),
+    step: z.optional(z.union([
+        z.number(),
+        z.null()
+    ]))
+});
+
+export const zFileType = z.union([
+    z.object({
+        type: z.literal('builtin'),
+        builtinId: z.enum([
+            'JPEG',
+            'PNG',
+            'WEBP',
+            'GIF',
+            'MP4',
+            'RAW',
+            'BMP',
+            'TIFF',
+            'SVG',
+            'PSD',
+            'KRA',
+            'XCF'
+        ])
+    }),
+    z.object({
+        type: z.literal('user'),
+        suffixes: z.array(z.string())
+    })
+]);
+
+export const zFilePathParamType = z.object({
+    type: z.enum([
+        'filePath'
+    ]),
+    filter: z.union([
+        z.array(zFileType),
+        z.null()
+    ])
+});
+
+export const zEnumParamType = z.object({
+    type: z.enum([
+        'enum'
+    ]),
+    variants: z.array(z.object({
+        key: z.string().regex(/\S/),
+        label: z.string()
+    })).min(1)
+});
+
+export const zPrimitiveType = z.union([
+    z.object({
+        type: z.literal('bool')
+    }).and(zBoolParamType),
+    z.object({
+        type: z.literal('string')
+    }).and(zStringParamType),
+    z.object({
+        type: z.literal('number')
+    }).and(zNumberParamType),
+    z.object({
+        type: z.literal('filePath')
+    }).and(zFilePathParamType),
+    z.object({
+        type: z.literal('enum')
+    }).and(zEnumParamType)
+]);
+
+export const zListParamType = z.object({
+    type: z.enum([
+        'list'
+    ]),
+    elementType: zPrimitiveType
+});
+
+export const zParamType = z.union([
+    z.object({
+        type: z.literal('bool')
+    }).and(zBoolParamType),
+    z.object({
+        type: z.literal('string')
+    }).and(zStringParamType),
+    z.object({
+        type: z.literal('number')
+    }).and(zNumberParamType),
+    z.object({
+        type: z.literal('filePath')
+    }).and(zFilePathParamType),
+    z.object({
+        type: z.literal('enum')
+    }).and(zEnumParamType),
+    z.object({
+        type: z.literal('list')
+    }).and(zListParamType)
+]);
+
+export const zBoolParamValue = z.object({
+    type: z.enum([
+        'bool'
+    ]),
+    value: z.boolean()
+});
+
+export const zStringParamValue = z.object({
+    type: z.enum([
+        'string'
+    ]),
+    value: z.string()
+});
+
+export const zNumberParamValue = z.object({
+    type: z.enum([
+        'number'
+    ]),
+    value: z.number()
+});
+
+export const zFilePathParamValue = z.object({
+    type: z.enum([
+        'filePath'
+    ]),
+    value: z.string()
+});
+
+export const zVariantParamValue = z.object({
+    type: z.enum([
+        'variant'
+    ]),
+    value: z.string()
+});
+
+export const zPrimitiveValue = z.union([
+    z.object({
+        type: z.literal('bool')
+    }).and(zBoolParamValue),
+    z.object({
+        type: z.literal('string')
+    }).and(zStringParamValue),
+    z.object({
+        type: z.literal('number')
+    }).and(zNumberParamValue),
+    z.object({
+        type: z.literal('filePath')
+    }).and(zFilePathParamValue),
+    z.object({
+        type: z.literal('variant')
+    }).and(zVariantParamValue)
+]);
+
+export const zListParamValue = z.object({
+    type: z.enum([
+        'list'
+    ]),
+    value: z.array(zPrimitiveValue)
+});
+
+export const zBindingParamValue = z.object({
+    type: z.enum([
+        'binding'
+    ]),
+    targetKey: z.string()
+});
+
+export const zParamValue = z.union([
+    z.object({
+        type: z.literal('bool')
+    }).and(zBoolParamValue),
+    z.object({
+        type: z.literal('string')
+    }).and(zStringParamValue),
+    z.object({
+        type: z.literal('number')
+    }).and(zNumberParamValue),
+    z.object({
+        type: z.literal('filePath')
+    }).and(zFilePathParamValue),
+    z.object({
+        type: z.literal('variant')
+    }).and(zVariantParamValue),
+    z.object({
+        type: z.literal('list')
+    }).and(zListParamValue),
+    z.object({
+        type: z.literal('binding')
+    }).and(zBindingParamValue)
+]);
 
 export const zParameter = z.object({
     key: z.string(),
     label: z.string(),
-    type: z.record(z.string(), z.unknown()),
+    type: zParamType,
     defaultValue: z.optional(z.union([
-        z.record(z.string(), z.unknown()),
+        zParamValue,
         z.null()
     ])),
     bindable: z.optional(z.boolean())
 });
+
+export const zPipelineParameter = zParameter.and(z.object({
+    bindable: z.literal(false)
+}));
 
 export const zBlockTypeId = z.union([
     z.object({
@@ -30,95 +242,149 @@ export const zBlockTypeId = z.union([
     }),
     z.object({
         type: z.literal('user'),
-        id: z.int().gte(1)
+        id: z.int().gte(1).lte(2147483647)
     })
 ]);
 
+export const zParamValueSet = z.record(z.string(), zParamValue);
+
 export const zBlock = z.object({
-    id: z.int().gte(0),
+    id: z.int().gte(0).lte(4294967295),
     typeId: zBlockTypeId,
     position: z.object({
         x: z.number(),
         y: z.number()
     }),
-    params: z.record(z.string(), z.record(z.string(), z.unknown()))
+    params: zParamValueSet
 });
 
-/**
- * Full replacement. Use the last returned version. Omitted arrays become empty.
- */
-export const zSavePipelineRequest = z.object({
-    name: z.string().min(1),
-    version: z.int().gte(1),
+export const zPipelineData = z.object({
+    name: z.string().min(1).regex(/\S/),
     directory: z.optional(z.union([
         z.string(),
         z.null()
     ])),
-    parameters: z.optional(z.array(zParameter)),
+    parameters: z.optional(z.array(zPipelineParameter)),
     blocks: z.optional(z.array(zBlock)),
     connections: z.optional(z.array(z.object({
-        fromId: z.int().gte(0),
-        toId: z.int().gte(0),
+        fromId: z.int().gte(0).lte(4294967295),
+        toId: z.int().gte(0).lte(4294967295),
         fromPort: z.string(),
         toPort: z.string()
     })))
 });
 
-export const zPipelineResponse = zSavePipelineRequest.and(z.object({
-    id: z.int()
+export const zPipelineFields = zPipelineData.and(z.object({
+    version: z.int().gte(1)
 }));
 
+/**
+ * Full replacement including name changes. Send null for no directory.
+ */
+export const zSavePipelineRequest = zPipelineFields;
+
+/**
+ * Create an empty pipeline by name or include a graph. The server assigns the ID and version 1.
+ */
+export const zCreatePipelineRequest = zPipelineData;
+
+export const zPipelineResponse = zPipelineFields.and(z.object({
+    id: z.int().gte(1)
+}));
+
+export const zArtifactType = z.union([
+    zFileType,
+    z.object({
+        type: z.literal('list'),
+        get element() {
+            return zArtifactPattern;
+        }
+    })
+]);
+
+export const zArtifactPattern = z.union([
+    zArtifactType,
+    z.object({
+        type: z.enum([
+            'any',
+            'anyFile'
+        ])
+    }),
+    z.object({
+        type: z.literal('union'),
+        types: z.array(zArtifactType).min(1)
+    })
+]);
+
+export const zOutputType = z.object({
+    pattern: zArtifactPattern,
+    tags: z.optional(z.array(z.string())),
+    scope: z.optional(z.array(z.int().gte(0).lte(4294967295)))
+});
+
 export const zBlockSignature = z.object({
-    name: z.string(),
+    name: z.string().min(1).regex(/\S/),
     isRoot: z.optional(z.boolean()),
     inputs: z.optional(z.array(z.object({
         key: z.string(),
         label: z.string(),
-        constraint: z.record(z.string(), z.unknown()),
+        constraint: z.object({
+            pattern: zArtifactPattern,
+            requiredTags: z.optional(z.array(z.string())),
+            prohibitedTags: z.optional(z.array(z.string())),
+            scope: z.optional(z.union([
+                z.array(z.int().gte(0).lte(4294967295)),
+                z.null()
+            ]))
+        }),
         required: z.boolean()
     }))),
     outputs: z.optional(z.array(z.object({
         key: z.string(),
         label: z.string(),
-        type: z.record(z.string(), z.unknown())
+        type: zOutputType
     }))),
     params: z.optional(z.array(zParameter))
 });
 
 export const zCreateBlockType = z.object({
-    name: z.string().min(1)
+    name: z.string().min(1).regex(/\S/)
 });
 
 export const zSaveBlockType = z.object({
-    version: z.int(),
-    signature: zBlockSignature,
-    action: z.string().min(1),
+    version: z.int().gte(1),
+    script: z.string().min(1),
     confirm: z.optional(z.boolean()).default(false)
 });
 
 export const zBlockDefinition = z.object({
     id: zBlockTypeId,
-    version: z.int(),
+    version: z.int().gte(1),
     signature: zBlockSignature,
-    action: z.optional(z.union([
+    script: z.union([
         z.string(),
         z.null()
-    ]))
+    ])
 });
 
 export const zBlockTypeList = z.array(zBlockDefinition);
 
-export const zInferBlockType = z.object({
+export const zInferBlockTypeResponse = z.object({
+    outputs: z.record(z.string(), zOutputType)
+});
+
+export const zInferBlockTypeRequest = z.object({
     blockTypeId: zBlockTypeId,
-    blockId: z.optional(z.int().gte(0)),
+    blockId: z.optional(z.int().gte(0).lte(4294967295)).default(0),
     inputs: z.optional(z.record(z.string(), z.union([
-        z.record(z.string(), z.unknown()),
+        zOutputType,
         z.null()
     ]))),
-    parameters: z.optional(z.record(z.string(), z.record(z.string(), z.unknown())))
+    parameters: z.optional(zParamValueSet)
 });
 
 export const zErrorResponse = z.object({
+    affectedPipelineIds: z.optional(z.array(z.int().gte(1)).min(1)),
     message: z.string()
 });
 
@@ -147,7 +413,7 @@ export const zCreatePipelineResponse = zPipelineResponse;
 export const zDeletePipelineByIdData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.int()
+        id: z.int().gte(1)
     }),
     query: z.optional(z.never())
 });
@@ -160,7 +426,7 @@ export const zDeletePipelineByIdResponse = z.void();
 export const zGetPipelineByIdData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.int()
+        id: z.int().gte(1)
     }),
     query: z.optional(z.never())
 });
@@ -173,7 +439,7 @@ export const zGetPipelineByIdResponse = zPipelineResponse;
 export const zSavePipelineData = z.object({
     body: zSavePipelineRequest,
     path: z.object({
-        id: z.int()
+        id: z.int().gte(1)
     }),
     query: z.optional(z.never())
 });
@@ -190,7 +456,7 @@ export const zListBlockTypesData = z.object({
 });
 
 /**
- * Successful operation
+ * Block types with their initial signatures
  */
 export const zListBlockTypesResponse = zBlockTypeList;
 
@@ -201,7 +467,7 @@ export const zCreateBlockTypeData = z.object({
 });
 
 /**
- * Successful operation
+ * Block type created
  */
 export const zCreateBlockTypeResponse = zBlockDefinition;
 
@@ -214,7 +480,7 @@ export const zDeleteBlockTypeData = z.object({
 });
 
 /**
- * Successful operation
+ * Block type deleted
  */
 export const zDeleteBlockTypeResponse = z.void();
 
@@ -227,7 +493,7 @@ export const zGetBlockTypeData = z.object({
 });
 
 /**
- * Successful operation
+ * Block type and initial signature
  */
 export const zGetBlockTypeResponse = zBlockDefinition;
 
@@ -240,17 +506,17 @@ export const zSaveBlockTypeData = z.object({
 });
 
 /**
- * Successful operation
+ * Saved block type with its new version
  */
 export const zSaveBlockTypeResponse = zBlockDefinition;
 
 export const zInferBlockTypeData = z.object({
-    body: zInferBlockType,
+    body: zInferBlockTypeRequest,
     path: z.optional(z.never()),
     query: z.optional(z.never())
 });
 
 /**
- * Successful operation
+ * Output types indexed by port key
  */
-export const zInferBlockTypeResponse = zBlockSignature;
+export const zInferBlockTypeResponse2 = zInferBlockTypeResponse;

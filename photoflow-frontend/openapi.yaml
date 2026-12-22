@@ -4,7 +4,7 @@ info:
   description: PhotoFlow API
   version: 1.0.0
 servers:
-  - url: 'http://localhost:8080'
+  - url: "http://localhost:8080"
 tags:
   - name: Pipelines
   - name: Block types
@@ -14,6 +14,8 @@ paths:
     get:
       tags: [Pipelines]
       summary: Get all pipelines
+      description: >-
+        Returns all saved pipelines with their versions, parameters, blocks and connections.
       operationId: getAllPipelines
       responses:
         "200":
@@ -29,14 +31,20 @@ paths:
     post:
       tags: [Pipelines]
       summary: Create a pipeline
+      description: >-
+        Send a unique name to create an empty pipeline or include the initial graph. The server
+        assigns an ID and version 1.
       operationId: createPipeline
       requestBody:
+        description: Pipeline name and optional initial graph.
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/CreatePipelineRequest"
       responses:
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "409":
           $ref: "#/components/responses/Conflict"
         "201":
@@ -51,7 +59,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PipelineResponse"
         "400":
-          description: Invalid request (blank name, malformed JSON)
+          description: Invalid name, graph or request body
           content:
             application/json:
               schema:
@@ -63,6 +71,8 @@ paths:
     get:
       tags: [Pipelines]
       summary: Get a pipeline by ID
+      description: >-
+        Returns the saved graph and its current version. Use this version when saving edits.
       operationId: getPipelineById
       parameters:
         - name: id
@@ -72,6 +82,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
       responses:
         "200":
           description: Pipeline found
@@ -96,6 +107,9 @@ paths:
     put:
       tags: [Pipelines]
       summary: Save a pipeline by ID
+      description: >-
+        Replaces the entire pipeline. To rename it, change the name and send the current version and
+        all graph fields. A stale version returns 409.
       operationId: savePipeline
       parameters:
         - name: id
@@ -105,13 +119,17 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
       requestBody:
+        description: Current version and complete replacement graph.
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/SavePipelineRequest"
       responses:
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "409":
           $ref: "#/components/responses/Conflict"
         "200":
@@ -121,7 +139,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PipelineResponse"
         "400":
-          description: Invalid request (blank name, malformed JSON, non-integer ID)
+          description: Invalid ID, graph or incomplete request body
           content:
             application/json:
               schema:
@@ -137,6 +155,8 @@ paths:
     delete:
       tags: [Pipelines]
       summary: Delete a pipeline by ID
+      description: >-
+        Deletes the pipeline and its saved graph. A successful deletion returns no response body.
       operationId: deletePipelineById
       parameters:
         - name: id
@@ -146,6 +166,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
       responses:
         "204":
           description: Pipeline deleted
@@ -167,281 +188,682 @@ paths:
   /api/v1/block-types:
     get:
       tags: [Block types]
+      summary: List all block types
+      description: >-
+        Returns built-in and user-defined block types. Read signature.params for parameter definitions
+        and signature.inputs and signature.outputs for ports. Built-in types have a null script.
       operationId: listBlockTypes
       responses:
         "200":
-          description: Successful operation
+          description: Block types with their initial signatures
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BlockTypeList"
-        default:
-          description: Invalid request or missing resource
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                - id: { type: user, id: 1 }
+                  version: 2
+                  signature:
+                    name: Custom
+                    isRoot: false
+                    inputs: []
+                    outputs: []
+                    params:
+                      - key: title
+                        label: Title
+                        type: { type: string, allowEmpty: true }
+                        defaultValue: { type: string, value: Photo }
+                        bindable: true
+                  script: |
+                    blockType { name 'Custom' }
+                    params { string('title').display('Title').defaultValue('Photo') }
+                    run {}
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       tags: [Block types]
+      summary: Create a named draft with a blockType section and no run section
+      description: >-
+        Creates a draft from a unique name. Use the returned numeric ID and version to save the
+        complete Groovy script.
       operationId: createBlockType
       requestBody:
+        description: Unique name for the new block type.
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/CreateBlockType"
       responses:
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "201":
-          description: Successful operation
+          description: Block type created
+          headers:
+            Location:
+              description: URI of the created block type
+              schema: { type: string }
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BlockDefinition"
         "409":
           $ref: "#/components/responses/Conflict"
-        default:
-          description: Invalid request or missing resource
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/block-types/{id}:
     parameters:
       - name: id
         in: path
         required: true
         description: Numeric user ID or built-in name (IMPORT, EXPORT, CAST, SPLIT, COLLECT)
-        schema: {type: string}
+        schema: { type: string }
     get:
       tags: [Block types]
+      summary: Get a block type by ID
+      description: >-
+        Use a built-in name such as CAST or a numeric user type ID. The response includes the initial
+        signature, version and source script for user types.
       operationId: getBlockType
       responses:
         "200":
-          description: Successful operation
+          description: Block type and initial signature
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BlockDefinition"
-        default:
-          description: Invalid request or missing resource
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     put:
       tags: [Block types]
+      summary: Replace a user-defined block type using the latest version
+      description: |
+        Supply the full trusted Groovy source, including a run section. The server stores it
+        verbatim and derives the initial signature with empty inputs and parameters.
+        Top-level code and signature builders execute during validation. The run body is
+        reserved for execution. The worker has access to host resources.
+        If previously valid pipelines would break, retry with the same version and confirm=true.
       operationId: saveBlockType
       requestBody:
+        description: Current version, full Groovy source and optional confirmation.
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/SaveBlockType"
       responses:
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "200":
-          description: Successful operation
+          description: Saved block type with its new version
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BlockDefinition"
         "409":
           $ref: "#/components/responses/Conflict"
-        default:
-          description: Invalid request or missing resource
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     delete:
       tags: [Block types]
+      summary: Delete an unused user-defined type
+      description: >-
+        Deletes a user type and its script. Built-in types and types referenced by saved pipelines
+        return 409.
       operationId: deleteBlockType
       responses:
         "204":
-          description: Successful operation
+          description: Block type deleted
         "409":
           $ref: "#/components/responses/Conflict"
-        default:
-          description: Invalid request or missing resource
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/block-types/infer:
     post:
       tags: [Block types]
+      summary: Resolve output types by port key
+      description: Both built-in and Groovy types resolve outputs using the supplied parameters and input types.
       operationId: inferBlockType
       requestBody:
+        description: Block type ID, instance ID and current parameter values and input types.
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/InferBlockType"
+              $ref: "#/components/schemas/InferBlockTypeRequest"
       responses:
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "200":
-          description: Successful operation
+          description: Output types indexed by port key
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BlockSignature"
-        default:
-          description: Invalid request or missing resource
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/InferBlockTypeResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
 components:
   schemas:
+    SavePipelineRequest:
+      description: Full replacement including name changes. Send null for no directory.
+      allOf:
+        - $ref: "#/components/schemas/PipelineFields"
+      unevaluatedProperties: false
+    PipelineFields:
+      allOf:
+        - $ref: "#/components/schemas/PipelineData"
+        - type: object
+          required: [version, directory, parameters, blocks, connections]
+          properties:
+            version: { type: integer, format: int32, minimum: 1 }
     CreatePipelineRequest:
+      description: Create an empty pipeline by name or include a graph. The server assigns the ID and version 1.
+      allOf:
+        - $ref: "#/components/schemas/PipelineData"
+      unevaluatedProperties: false
+      example: { name: Resize and watermark }
+    PipelineData:
       type: object
       required: [name]
       properties:
-        name:
-          type: string
-          description: Pipeline name
-          minLength: 1
-          example: Resize and watermark
-    SavePipelineRequest:
-      description: Full replacement. Use the last returned version. Omitted arrays become empty.
-      type: object
-      required: [name, version]
-      properties:
-        name: {type: string, minLength: 1}
-        version: {type: integer, minimum: 1}
-        directory: {type: [string, "null"]}
+        name: { type: string, minLength: 1, pattern: '\S' }
+        directory: { type: [string, "null"] }
         parameters:
           type: array
-          items: {$ref: "#/components/schemas/Parameter"}
+          items: { $ref: "#/components/schemas/PipelineParameter" }
         blocks:
           type: array
-          items: {$ref: "#/components/schemas/Block"}
+          items: { $ref: "#/components/schemas/Block" }
         connections:
           type: array
           items:
             type: object
+            additionalProperties: false
             required: [fromId, toId, fromPort, toPort]
             properties:
-              fromId: {type: integer, minimum: 0}
-              toId: {type: integer, minimum: 0}
-              fromPort: {type: string}
-              toPort: {type: string}
+              fromId: { type: integer, minimum: 0, maximum: 4294967295 }
+              toId: { type: integer, minimum: 0, maximum: 4294967295 }
+              fromPort: { type: string }
+              toPort: { type: string }
     PipelineResponse:
       allOf:
-        - $ref: "#/components/schemas/SavePipelineRequest"
+        - $ref: "#/components/schemas/PipelineFields"
         - type: object
-          required: [id, blocks, connections, parameters]
+          required: [id]
           properties:
-            id: {type: integer}
+            id: { type: integer, format: int32, minimum: 1 }
     Block:
       type: object
+      additionalProperties: false
       required: [id, typeId, position, params]
       properties:
-        id: {type: integer, minimum: 0}
-        typeId: {$ref: "#/components/schemas/BlockTypeId"}
+        id: { type: integer, minimum: 0, maximum: 4294967295 }
+        typeId: { $ref: "#/components/schemas/BlockTypeId" }
         position:
           type: object
+          additionalProperties: false
           required: [x, y]
           properties:
-            x: {type: number}
-            y: {type: number}
-        params: {type: object, additionalProperties: {type: object}}
+            x: { type: number }
+            y: { type: number }
+        params: { $ref: "#/components/schemas/ParamValueSet" }
     BlockTypeId:
       oneOf:
         - type: object
+          additionalProperties: false
           required: [type, builtinId]
           properties:
-            type: {const: builtin}
-            builtinId: {type: string, enum: [IMPORT, EXPORT, CAST, SPLIT, COLLECT]}
+            type: { const: builtin }
+            builtinId:
+              { type: string, enum: [IMPORT, EXPORT, CAST, SPLIT, COLLECT] }
         - type: object
+          additionalProperties: false
           required: [type, id]
           properties:
-            type: {const: user}
-            id: {type: integer, minimum: 1}
+            type: { const: user }
+            id: { type: integer, minimum: 1, maximum: 2147483647 }
+    ArtifactPattern:
+      oneOf:
+        - $ref: "#/components/schemas/ArtifactType"
+        - type: object
+          additionalProperties: false
+          required: [type]
+          properties:
+            type: { enum: [any, anyFile] }
+        - type: object
+          additionalProperties: false
+          required: [type, types]
+          properties:
+            type: { const: union }
+            types:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items: { $ref: "#/components/schemas/ArtifactType" }
+    ArtifactType:
+      oneOf:
+        - $ref: "#/components/schemas/FileType"
+        - type: object
+          additionalProperties: false
+          required: [type, element]
+          properties:
+            type: { const: list }
+            element: { $ref: "#/components/schemas/ArtifactPattern" }
+    FileType:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [type, builtinId]
+          properties:
+            type: { const: builtin }
+            builtinId:
+              {
+                type: string,
+                enum:
+                  [
+                    JPEG,
+                    PNG,
+                    WEBP,
+                    GIF,
+                    MP4,
+                    RAW,
+                    BMP,
+                    TIFF,
+                    SVG,
+                    PSD,
+                    KRA,
+                    XCF,
+                  ],
+              }
+        - type: object
+          additionalProperties: false
+          required: [type, suffixes]
+          properties:
+            type: { const: user }
+            suffixes:
+              { type: array, uniqueItems: true, items: { type: string } }
+    ParamType:
+      oneOf:
+        - $ref: "#/components/schemas/BoolParamType"
+        - $ref: "#/components/schemas/StringParamType"
+        - $ref: "#/components/schemas/NumberParamType"
+        - $ref: "#/components/schemas/FilePathParamType"
+        - $ref: "#/components/schemas/EnumParamType"
+        - $ref: "#/components/schemas/ListParamType"
+      discriminator:
+        propertyName: type
+        mapping:
+          bool: "#/components/schemas/BoolParamType"
+          string: "#/components/schemas/StringParamType"
+          number: "#/components/schemas/NumberParamType"
+          filePath: "#/components/schemas/FilePathParamType"
+          enum: "#/components/schemas/EnumParamType"
+          list: "#/components/schemas/ListParamType"
+    PrimitiveType:
+      oneOf:
+        - $ref: "#/components/schemas/BoolParamType"
+        - $ref: "#/components/schemas/StringParamType"
+        - $ref: "#/components/schemas/NumberParamType"
+        - $ref: "#/components/schemas/FilePathParamType"
+        - $ref: "#/components/schemas/EnumParamType"
+      discriminator:
+        propertyName: type
+        mapping:
+          bool: "#/components/schemas/BoolParamType"
+          string: "#/components/schemas/StringParamType"
+          number: "#/components/schemas/NumberParamType"
+          filePath: "#/components/schemas/FilePathParamType"
+          enum: "#/components/schemas/EnumParamType"
+    BoolParamType:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type: { type: string, enum: [bool] }
+    StringParamType:
+      type: object
+      additionalProperties: false
+      required: [type, allowEmpty]
+      properties:
+        type: { type: string, enum: [string] }
+        allowEmpty: { type: boolean }
+    NumberParamType:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type: { type: string, enum: [number] }
+        minValue: { type: [number, "null"] }
+        maxValue: { type: [number, "null"] }
+        step: { type: [number, "null"] }
+    FilePathParamType:
+      type: object
+      additionalProperties: false
+      required: [type, filter]
+      properties:
+        type: { type: string, enum: [filePath] }
+        filter:
+          type: [array, "null"]
+          items: { $ref: "#/components/schemas/FileType" }
+    EnumParamType:
+      type: object
+      additionalProperties: false
+      required: [type, variants]
+      properties:
+        type: { type: string, enum: [enum] }
+        variants:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, label]
+            properties:
+              key: { type: string, pattern: '\S' }
+              label: { type: string }
+    ListParamType:
+      type: object
+      additionalProperties: false
+      required: [type, elementType]
+      properties:
+        type: { type: string, enum: [list] }
+        elementType: { $ref: "#/components/schemas/PrimitiveType" }
+    ParamValueSet:
+      type: object
+      additionalProperties: { $ref: "#/components/schemas/ParamValue" }
+    ParamValue:
+      oneOf:
+        - $ref: "#/components/schemas/BoolParamValue"
+        - $ref: "#/components/schemas/StringParamValue"
+        - $ref: "#/components/schemas/NumberParamValue"
+        - $ref: "#/components/schemas/FilePathParamValue"
+        - $ref: "#/components/schemas/VariantParamValue"
+        - $ref: "#/components/schemas/ListParamValue"
+        - $ref: "#/components/schemas/BindingParamValue"
+      discriminator:
+        propertyName: type
+        mapping:
+          bool: "#/components/schemas/BoolParamValue"
+          string: "#/components/schemas/StringParamValue"
+          number: "#/components/schemas/NumberParamValue"
+          filePath: "#/components/schemas/FilePathParamValue"
+          variant: "#/components/schemas/VariantParamValue"
+          list: "#/components/schemas/ListParamValue"
+          binding: "#/components/schemas/BindingParamValue"
+    PrimitiveValue:
+      oneOf:
+        - $ref: "#/components/schemas/BoolParamValue"
+        - $ref: "#/components/schemas/StringParamValue"
+        - $ref: "#/components/schemas/NumberParamValue"
+        - $ref: "#/components/schemas/FilePathParamValue"
+        - $ref: "#/components/schemas/VariantParamValue"
+      discriminator:
+        propertyName: type
+        mapping:
+          bool: "#/components/schemas/BoolParamValue"
+          string: "#/components/schemas/StringParamValue"
+          number: "#/components/schemas/NumberParamValue"
+          filePath: "#/components/schemas/FilePathParamValue"
+          variant: "#/components/schemas/VariantParamValue"
+    BoolParamValue:
+      type: object
+      additionalProperties: false
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [bool] }
+        value: { type: boolean }
+    StringParamValue:
+      type: object
+      additionalProperties: false
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [string] }
+        value: { type: string }
+    NumberParamValue:
+      type: object
+      additionalProperties: false
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [number] }
+        value: { type: number }
+    FilePathParamValue:
+      type: object
+      additionalProperties: false
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [filePath] }
+        value: { type: string }
+    VariantParamValue:
+      type: object
+      additionalProperties: false
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [variant] }
+        value: { type: string }
+    ListParamValue:
+      type: object
+      additionalProperties: false
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [list] }
+        value:
+          type: array
+          items: { $ref: "#/components/schemas/PrimitiveValue" }
+    BindingParamValue:
+      type: object
+      additionalProperties: false
+      required: [type, targetKey]
+      properties:
+        type: { type: string, enum: [binding] }
+        targetKey: { type: string }
+    PipelineParameter:
+      allOf:
+        - $ref: "#/components/schemas/Parameter"
+        - type: object
+          required: [bindable]
+          properties:
+            bindable: { type: boolean, const: false }
     Parameter:
       type: object
+      additionalProperties: false
       required: [key, label, type]
       properties:
-        key: {type: string}
-        label: {type: string}
-        type: {type: object}
-        defaultValue: {type: [object, "null"]}
-        bindable: {type: boolean, description: Must be false for pipeline parameters}
+        key: { type: string }
+        label: { type: string }
+        type: { $ref: "#/components/schemas/ParamType" }
+        defaultValue:
+          anyOf:
+            - $ref: "#/components/schemas/ParamValue"
+            - type: "null"
+        bindable:
+          { type: boolean, description: Must be false for pipeline parameters }
     BlockSignature:
       type: object
+      additionalProperties: false
       required: [name]
       properties:
-        name: {type: string}
-        isRoot: {type: boolean}
+        name: { type: string, minLength: 1, pattern: '\S' }
+        isRoot: { type: boolean }
         inputs:
           type: array
           items:
             type: object
+            additionalProperties: false
             required: [key, label, constraint, required]
             properties:
-              key: {type: string}
-              label: {type: string}
-              constraint: {type: object}
-              required: {type: boolean}
+              key: { type: string }
+              label: { type: string }
+              constraint:
+                type: object
+                required: [pattern]
+                additionalProperties: false
+                properties:
+                  pattern: { $ref: "#/components/schemas/ArtifactPattern" }
+                  requiredTags:
+                    { type: array, items: { type: string }, uniqueItems: true }
+                  prohibitedTags:
+                    { type: array, items: { type: string }, uniqueItems: true }
+                  scope:
+                    {
+                      type: [array, "null"],
+                      items: { type: integer, minimum: 0, maximum: 4294967295 },
+                    }
+              required: { type: boolean }
         outputs:
           type: array
           items:
             type: object
+            additionalProperties: false
             required: [key, label, type]
             properties:
-              key: {type: string}
-              label: {type: string}
-              type: {type: object}
+              key: { type: string }
+              label: { type: string }
+              type: { $ref: "#/components/schemas/OutputType" }
         params:
           type: array
-          items: {$ref: "#/components/schemas/Parameter"}
+          items: { $ref: "#/components/schemas/Parameter" }
     CreateBlockType:
       type: object
+      additionalProperties: false
       required: [name]
       properties:
-        name: {type: string, minLength: 1}
+        name: { type: string, minLength: 1, pattern: '\S' }
     SaveBlockType:
       type: object
-      required: [version, signature, action]
+      additionalProperties: false
+      required: [version, script]
       properties:
-        version: {type: integer}
-        signature: {$ref: "#/components/schemas/BlockSignature"}
-        action: {type: string, minLength: 1, description: Stored as text without execution}
-        confirm: {type: boolean, default: false, description: Allow signature changes affecting existing pipelines}
+        version: { type: integer, format: int32, minimum: 1 }
+        script:
+          type: string
+          minLength: 1
+          example: |
+            blockType { name 'Custom' }
+            outputs { output('out') }
+            run {}
+        confirm:
+          {
+            type: boolean,
+            default: false,
+            description: Accept newly invalid pipelines,
+          }
     BlockDefinition:
       type: object
-      required: [id, version, signature]
+      required: [id, version, signature, script]
       properties:
-        id: {$ref: "#/components/schemas/BlockTypeId"}
-        version: {type: integer}
-        signature: {$ref: "#/components/schemas/BlockSignature"}
-        action: {type: [string, "null"]}
+        id: { $ref: "#/components/schemas/BlockTypeId" }
+        version: { type: integer, format: int32, minimum: 1 }
+        signature:
+          {
+            $ref: "#/components/schemas/BlockSignature",
+            description: Initial signature without input connections or parameter overrides,
+          }
+        script:
+          {
+            type: [string, "null"],
+            description: Original source for user types or null for built-ins,
+          }
     BlockTypeList:
       type: array
-      items: {$ref: "#/components/schemas/BlockDefinition"}
-    InferBlockType:
+      items: { $ref: "#/components/schemas/BlockDefinition" }
+    InferBlockTypeResponse:
       type: object
+      additionalProperties: false
+      required: [outputs]
+      properties:
+        outputs:
+          type: object
+          description: Inferred types keyed by output port name.
+          additionalProperties: { $ref: "#/components/schemas/OutputType" }
+    OutputType:
+      type: object
+      additionalProperties: false
+      required: [pattern]
+      properties:
+        pattern: { $ref: "#/components/schemas/ArtifactPattern" }
+        tags: { type: array, items: { type: string }, uniqueItems: true }
+        scope:
+          {
+            type: array,
+            items: { type: integer, minimum: 0, maximum: 4294967295 },
+          }
+    InferBlockTypeRequest:
+      type: object
+      additionalProperties: false
       required: [blockTypeId]
       properties:
-        blockTypeId: {$ref: "#/components/schemas/BlockTypeId"}
-        blockId: {type: integer, minimum: 0}
-        inputs: {type: object, additionalProperties: {type: [object, "null"]}}
-        parameters: {type: object, additionalProperties: {type: object}}
+        blockTypeId: { $ref: "#/components/schemas/BlockTypeId" }
+        blockId:
+          type: integer
+          minimum: 0
+          maximum: 4294967295
+          default: 0
+          description: Instance ID used by scope-producing blocks such as Split.
+        inputs:
+          type: object
+          additionalProperties:
+            anyOf:
+              - $ref: "#/components/schemas/OutputType"
+              - type: "null"
+        parameters: { $ref: "#/components/schemas/ParamValueSet" }
       example:
-        blockTypeId: {type: builtin, builtinId: SPLIT}
+        blockTypeId: { type: builtin, builtinId: SPLIT }
         blockId: 7
         inputs: {}
         parameters: {}
     ErrorResponse:
       type: object
+      additionalProperties: false
       required: [message]
       properties:
+        affectedPipelineIds:
+          description: Present only when a block type conflict affects existing pipelines.
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
         message:
           type: string
           description: Human-readable error message
           example: Pipeline with id=42 not found
   responses:
+    InvalidRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: Block type not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    UnsupportedMediaType:
+      description: Expected application/json
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     Conflict:
-      description: Name taken, stale version, protected or referenced block type
+      description: Name taken, stale version, protected or referenced type, or confirmation required
       content:
         application/json:
           schema:

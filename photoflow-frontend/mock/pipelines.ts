@@ -1,11 +1,14 @@
-import type { CreatePipelineRequest, PipelineResponse, SavePipelineRequest } from "../src/_generated/api";
 import type { RestRequestConfig } from "mock-config-server";
+
+import type {
+  CreatePipelineRequest,
+  PipelineResponse,
+  SavePipelineRequest,
+} from "../src/_generated/api";
 
 type Pipeline = PipelineResponse;
 
-let pipelines: Pipeline[] = [
-  { id: 1, name: "Do Work", version: 1 },
-];
+let pipelines: Pipeline[] = [{ id: 1, name: "Do Work", version: 1 }];
 
 let nextId = 1;
 
@@ -23,8 +26,8 @@ export const configs: RestRequestConfig[] = [
     ],
   },
   {
-    path: '/pipelines',
-    method: 'post',
+    path: "/pipelines",
+    method: "post",
     routes: [
       {
         data: {},
@@ -130,7 +133,9 @@ export const configs: RestRequestConfig[] = [
           response: (_, { request, setStatusCode }) => {
             const pipelineId = +request.params.pipelineId;
             const body = request.body as SavePipelineRequest;
-            const pipelineIndex = pipelines.findIndex((p) => p.id === pipelineId);
+            const pipelineIndex = pipelines.findIndex(
+              (p) => p.id === pipelineId,
+            );
 
             if (pipelineIndex === -1) {
               setStatusCode(404);
@@ -142,9 +147,11 @@ export const configs: RestRequestConfig[] = [
               name: body.name ?? pipelines[pipelineIndex].name,
               version: body.version ?? pipelines[pipelineIndex].version,
               directory: body.directory ?? pipelines[pipelineIndex].directory,
-              parameters: body.parameters ?? pipelines[pipelineIndex].parameters,
+              parameters:
+                body.parameters ?? pipelines[pipelineIndex].parameters,
               blocks: body.blocks ?? pipelines[pipelineIndex].blocks,
-              connections: body.connections ?? pipelines[pipelineIndex].connections,
+              connections:
+                body.connections ?? pipelines[pipelineIndex].connections,
             };
             pipelines[pipelineIndex] = updatedPipeline;
             return updatedPipeline;
@@ -152,5 +159,5 @@ export const configs: RestRequestConfig[] = [
         },
       },
     ],
-  }
-]
+  },
+];

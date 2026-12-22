@@ -1,80 +1,41 @@
 import type { RestRequestConfig } from "mock-config-server";
+
 import type { GetBlockTypeResponse } from "../src/_generated/api";
 
 type BlockType = GetBlockTypeResponse;
 
-let blockTypes: BlockType[] = [
-  {
-    id: {
-      type: "builtin",
-      builtinId: "IMPORT"
-    },
-    version: 0,
-    signature: {
-      name: "name",
-      isRoot: false,
-      inputs: [
-        {
-          key: "key",
-          label: "label",
-          constraint: {},
-          required: false
-        }
-      ],
-      outputs: [
-        {
-          key: "key",
-          label: "label",
-          type: {}
-        }
-      ],
-      params: [
-        {
-          key: "key",
-          label: "label",
-          type: {},
-          bindable: false
-        }
-      ]
-    },
-    action: "action"
-  },
+const blockTypes: BlockType[] = [
   {
     id: {
       type: "user",
-      id: 1
+      id: 1,
     },
-    version: 0,
+    version: 2,
     signature: {
-      name: "name",
+      name: "Custom",
       isRoot: false,
-      inputs: [
-        {
-          key: "key",
-          label: "label",
-          constraint: {},
-          required: false
-        }
-      ],
-      outputs: [
-        {
-          key: "key",
-          label: "label",
-          type: {}
-        }
-      ],
+      inputs: [],
+      outputs: [],
       params: [
         {
-          key: "key",
-          label: "label",
-          type: {},
-          bindable: false
-        }
-      ]
+          key: "title",
+          label: "Title",
+          type: {
+            type: "string",
+            allowEmpty: true,
+          },
+          defaultValue: {
+            type: "string",
+            value: "Photo",
+          },
+          bindable: true,
+        },
+      ],
     },
-    action: "action"
-  }
-]
+    script:
+      "blockType { name 'Custom' }\nparams { string('title').display('Title').defaultValue('Photo') }\nrun {}\n",
+  },
+];
 
 export const configs: RestRequestConfig[] = [
   {

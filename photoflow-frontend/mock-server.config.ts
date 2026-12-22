@@ -1,6 +1,7 @@
-import type { FlatMockServerConfig } from "mock-config-server";
-import { configs as pipelinesConfigs } from "./mock/pipelines";
 import { configs as blockTypesConfigs } from "./mock/blockTypes";
+import { configs as pipelinesConfigs } from "./mock/pipelines";
+
+import type { FlatMockServerConfig } from "mock-config-server";
 
 const mockServerConfig: FlatMockServerConfig = [
   {
@@ -8,11 +9,8 @@ const mockServerConfig: FlatMockServerConfig = [
     port: 8080,
   },
   {
-    configs: [
-      ...pipelinesConfigs,
-      ...blockTypesConfigs,
-    ]
-  }
+    configs: [...pipelinesConfigs, ...blockTypesConfigs],
+  },
 ];
 
 export default mockServerConfig;
