@@ -101,7 +101,7 @@ export const BlockTypeEditorPage = () => {
 
       <Group justify="space-between" mb="md">
         <Group gap="sm">
-          <Title order={4}>{spec.name || "Untitled block"}</Title>
+          <Title order={4}>{spec.name ?? "Untitled block"}</Title>
           {spec.isRoot !== undefined && (
             <Badge variant="light" color={spec.isRoot ? "blue" : "gray"}>
               {spec.isRoot ? "root" : "non-root"}
@@ -229,7 +229,7 @@ export const BlockTypeEditorPage = () => {
           <Paper withBorder p="md">
             <Group justify="space-between" align="flex-start" mb="xs">
               <Box>
-                <Text fw={700}>{spec.name || "Untitled block"}</Text>
+                <Text fw={700}>{spec.name ?? "Untitled block"}</Text>
                 <Text size="xs" c="dimmed">
                   {spec.hasRunBlock ? "run { ... } present" : "no run block"}
                 </Text>
@@ -269,7 +269,7 @@ export const BlockTypeEditorPage = () => {
                       >
                         <Group justify="space-between" gap="xs">
                           <Text size="xs" fw={600}>
-                            {port.display || port.name}
+                            {port.display ?? port.name}
                             {port.display ? ` (${port.name})` : ""}
                           </Text>
                           {port.conditional && (
@@ -311,7 +311,7 @@ export const BlockTypeEditorPage = () => {
                     spec.outputs.map((port) => (
                       <Paper key={port.name} withBorder p={6}>
                         <Text size="xs" fw={600}>
-                          {port.display || port.name}
+                          {port.display ?? port.name}
                         </Text>
                         {port.typeExpr && (
                           <Text
@@ -347,7 +347,7 @@ export const BlockTypeEditorPage = () => {
                       <Paper key={p.name} withBorder p={6}>
                         <Group justify="space-between" gap="xs">
                           <Text size="xs" fw={600}>
-                            {p.display || p.name}
+                            {p.display ?? p.name}
                           </Text>
                           <Badge size="xs" variant="light">
                             {p.kind}
